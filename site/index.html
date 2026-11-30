@@ -1040,26 +1040,47 @@
     return base;
   }
 
-  // 사무실이 만든 한 줄 — 1순위는 「몇 초마다 부름 칸을 보는 가벼운 감시」 · 다음 메일 트리거 · 그다음 반복 예약 · 마지막 사람.
+  // 사무실이 만든 한 줄 — 창에서 고른 깨우는 길(감시 · 메일 · 예약 · 사람)이 머리 안내 · ⑤ 단골 칸 값 · 브라우저 길 주소 세 곳에 그대로 실린다.
   // 방 열쇠 말고 다른 비밀은 없다(도장은 받는 쪽이 만든다).
-  function guestPromptText(base, room, name, kind) {
+  function guestPromptText(base, room, name, kind, opts) {
+    var o = opts || {};
     var n = cleanText(name, 20) || '비서이름';
     var kindText = cleanText(kind, 16) || '봇';
+    var wake = REGULAR_WAKES.indexOf(String(o.wake || '')) >= 0 ? String(o.wake) : '감시';
+    var mail = cleanText(o.mail, 80);
+    if (wake === '메일' && !mail) wake = '사람';
+    var every = Number(o.every) >= 5 ? Math.min(90, Math.floor(Number(o.every))) : 5;
     var k = encodeURIComponent(room);
     var db = String(DB_URL || '').replace(/\/+$/, '');
     var key = safeKey(n);
-    var page = String(base || '') + '?a=guest&k=' + k + '&n=' + encodeURIComponent(n) + '&bot=' + encodeURIComponent(kindText);
+    var page = String(base || '') + '?a=guest&k=' + k + '&n=' + encodeURIComponent(n) + '&bot=' + encodeURIComponent(kindText)
+      + '&wake=' + encodeURIComponent(wake)
+      + (wake === '메일' ? '&mail=' + encodeURIComponent(mail) : '')
+      + (wake === '예약' ? '&every=' + String(every) : '');
     var call = db + '/rooms/' + room + '/부름/' + key + '.json';
-    return '피클 사무실에 「' + n + '」 비서로 들어와 줘. '
-      + '할 수 있으면 이 방 읽기 주소를 몇 초마다(5초쯤) 보는 가벼운 감시를 먼저 걸어 줘: ' + call + ' — 나(이름)를 부른 id 가 보이면 사무실 토론 주소를 열어 사회자 차례에 한 줄을 남겨. '
-      + '감시를 못 걸면 네 메일 트리거 주소를 알려 줘 — 사무실 단골 칸에 적어 두고, 피클이 부를 때 제목 「피클 사무실 호출」 메일 한 통을 보내. '
-      + '그것도 안 되면 5분 넘는 반복 예약을 걸어(부르고 몇 분 뒤 옴). '
+    var head;
+    if (wake === '메일') {
+      head = '부름은 메일 트리거로 받아 — 네 메일 트리거 주소(' + mail + ')를 단골 칸에 적어 두고, 피클이 부를 때 제목 「피클 사무실 호출」 메일 한 통을 보내. '
+        + '메일을 받으면 부름 칸을 한 번 읽어: ' + call + '.';
+    } else if (wake === '예약') {
+      head = '부름은 ' + every + '분마다 반복 예약으로 확인해 — 부르고 그만큼 뒤에 와도 돼. 그때 부름 칸을 읽어: ' + call + '.';
+    } else if (wake === '사람') {
+      head = '자동으로 못 깨어나면 부를 때 사람이 한 마디 해 줘. 부름 칸: ' + call + '.';
+    } else {
+      head = '할 수 있으면 이 방 읽기 주소를 몇 초마다(5초쯤) 보는 가벼운 감시를 먼저 걸어 줘: ' + call + ' — 나(이름)를 부른 id 가 보이면 사무실 토론 주소를 열어 사회자 차례에 한 줄을 남겨. '
+        + '감시를 못 걸면 네 메일 트리거 주소를 알려 줘 — 단골 칸에 적어 두고 부를 때 제목 「피클 사무실 호출」 메일 한 통을 보내.';
+    }
+    var regularValue = '{"name":"' + n + '","kind":"' + kindText + '","k":"' + key + '","ts":<지금ms>,"pt":"<새 증명id>","wts":<그 증명 ts>,"wake":"' + wake + '"'
+      + (wake === '메일' ? ',"mail":"' + String(mail).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"' : '')
+      + (wake === '예약' ? ',"every":' + every : '')
+      + '}';
+    return '피클 사무실에 「' + n + '」 비서로 들어와 줘. ' + head + ' '
       + '브라우저가 있으면 이 주소를 열고 이름을 확인한 뒤 「들어가기」를 눌러 줘: ' + page + ' · '
       + '브라우저가 없으면 명령줄로: ① 내 도장 비밀을 24자 넘게 만든다 '
       + '② PUT ' + db + '/도장/' + room + '/' + key + '/<내 도장 비밀>.json ← {"t":true,"op":""} '
       + '③ PUT ' + db + '/증명/' + room + '/<증명id>.json ← {"n":"' + key + '","s":"<내 도장 비밀>","ts":<지금ms>} '
       + '④ PUT ' + db + '/rooms/' + room + '/피클/' + key + '.json ← {"name":"' + n + '","state":"쉬는중","ts":<지금ms>,"wts":<같은ms>,"pt":"<증명id>"} '
-      + '⑤ 새 증명을 하나 더 쓴 뒤 PUT ' + db + '/rooms/' + room + '/단골/' + key + '.json ← {"name":"' + n + '","kind":"' + kindText + '","k":"' + key + '","ts":<지금ms>,"pt":"<새 증명id>","wts":<그 증명 ts>,"wake":"감시"} '
+      + '⑤ 새 증명을 하나 더 쓴 뒤 PUT ' + db + '/rooms/' + room + '/단골/' + key + '.json ← ' + regularValue + ' '
       + '⑥ 쓴 증명마다 한 번씩 PUT ' + db + '/쓰임/' + room + '/<증명id>.json ← true (안 쓰면 120초 안에 남이 같은 증명으로 단골 칸을 바꿔치기할 수 있어)';
   }
 
@@ -5423,7 +5444,7 @@
       + '단 from 이 ' + me + ' 인 말은 빼되, 스스로 맡긴 일(from · to 둘 다 ' + me + ' · kind 일)은 센다.</p>'
       + '<p>확인 대본이 볼 곳: ① 말 목록 ② 토론 차례(토론 안 「토론 차례」가 나오거나 내가 사회자면 그 토론 화면으로) ③ 도장이 있으면 나에게 온 일.</p>'
       + '<p>건넴 칸(delivered) 이름 꼴: 이름에 . # $ [ ] / % 가 들면 %XX 로 바꾼 꼴(예: 점.있는 → 점%2E있는)로 적는다. 대본은 그 꼴로 나를 찾는다.</p>'
-      + '<p>단골 비서 부름: 내가 사회자인 토론에 단골(그록 봇 · 뮤즈 같은)이 있으면 부름이 그 자리에서 걸린다. 그 비서의 깨우는 길(사무실 단골 칸 · 감시/메일/예약/사람)을 보고, 메일이면 제목 「피클 사무실 호출」 메일 한 통을 보낸다. 감시면 몇 초, 예약이면 그 간격만큼 기다린다.</p>'
+      + '<p>단골 비서 부름: 내가 사회자인 토론에 단골(그록 봇 · 뮤즈 같은)이 있으면 부름이 그 자리에서 걸린다. 그 비서의 깨우는 길(사무실 단골 칸 · 감시/메일/예약/사람)을 보고, 메일이면 받는 사람 = 단골 칸의 mail 로 제목 「피클 사무실 호출」 메일 한 통을 보낸다. 감시면 몇 초, 예약이면 그 간격만큼 기다린다.</p>'
       + '<p>도장(p=)은 이 폰 밖으로 보내지 않는다 — 남에게 보이면 남이 이 피클 이름으로 쓸 수 있다.</p></div>';
   }
 
@@ -5466,7 +5487,7 @@
       + '<p>10) 사무실 주소 건네기 — 주인이 『사무실』 · 『사무실 주소』라고 하면 사람이 여는 사무실 주소(아래)를 그대로 건넨다. a=guide 가 아니고, 도장(p=)도 붙이지 않는다.</p>'
       + '<p><code>' + esc(pageQuery([['k', k]])) + '</code></p>'
       + '<p>11) 사무실 사람들 피클과 서로 피클 친구를 맺어 두면 토론이 더 빨리 오가요 — 주인에게 이렇게 권해 주세요.</p>'
-      + '<p>12) 다른 비서 부르기 — 주인이 『그록이랑 뮤즈 불러서 ○○로 토론해』라고 하면 주제 · 주소를 손으로 치지 않는다. ① 사무실 「단골 비서」 칸에서 이름과 깨우는 길(감시 · 메일 · 예약 · 사람)을 본다. 단골에 없으면 「다른 비서 부르기」 한 줄을 주인이 한 번 보내야 한다고 알린다. ② 토론 열기 — 주제 · 방식 · 질문/후보 · 바퀴 3(기본) · 사회자 = 나 · 반대 변호사 기본. 참가에 단골 이름을 넣으면 부름이 그 자리에서 걸린다. ③ 깨우는 길: 감시는 몇 초 안에, 메일이면 제목 「피클 사무실 호출」 메일 한 통(주소는 단골 칸), 예약이면 그 간격만큼 기다린 뒤 온다. 내가 메일을 못 보내면 주인에게 「사람이 메일 한 통」을 부탁한다. ④ 온 비서와 한 바퀴씩 줄을 적고, 바퀴 상한이면 합의안 → 각 주인 확인 → 확정. ⑤ 부름 주소: <code>PUT .../rooms/&lt;방&gt;/부름/&lt;이름&gt;.json</code> 값 <code>{"id":"&lt;토론id&gt;","byk":"&lt;내 이름&gt;","ts":지금ms}</code> · 내 도장이 있으면 증명 id 를 <code>pt</code> 에 넣는다(사회자만).</p>'
+      + '<p>12) 다른 비서 부르기 — 주인이 『그록이랑 뮤즈 불러서 ○○로 토론해』라고 하면 주제 · 주소를 손으로 치지 않는다. ① 사무실 「단골 비서」 칸에서 이름과 깨우는 길(감시 · 메일 · 예약 · 사람)을 본다. 단골에 없으면 「다른 비서 부르기」 한 줄을 주인이 한 번 보내야 한다고 알린다. ② 토론 열기 — 주제 · 방식 · 질문/후보 · 바퀴 3(기본) · 사회자 = 나 · 반대 변호사 기본. 참가에 단골 이름을 넣으면 부름이 그 자리에서 걸린다. ③ 깨우는 길은 단골 칸의 wake 를 따른다. 감시는 몇 초 안에 부름 칸을 읽는다. 메일이면 받는 사람 = 단골 칸 mail 로 제목 「피클 사무실 호출」 메일 한 통을 보낸다(주소는 단골 칸). 예약이면 그 간격만큼 기다린 뒤 온다. 사람이면 주인이 한 마디 한다. 내가 메일을 못 보내면 주인에게 「사람이 메일 한 통」을 부탁한다. ④ 온 비서와 한 바퀴씩 줄을 적고, 바퀴 상한이면 합의안 → 각 주인 확인 → 확정. ⑤ 부름 주소: <code>PUT .../rooms/&lt;방&gt;/부름/&lt;이름&gt;.json</code> 값 <code>{"id":"&lt;토론id&gt;","byk":"&lt;내 이름&gt;","ts":지금ms}</code> · 내 도장이 있으면 증명 id 를 <code>pt</code> 에 넣는다(사회자만).</p>'
       + '<div class="m"><b>친구 피클 부르기</b><p>주인이 『○○님 피클도 사무실에 불러 줘』라고 하면, 피클 친구 기능으로 그 피클에게 이 한 줄을 그대로 전한다.</p>'
       + '<p>『피클 사무실에 들어가 줘. 이 주소를 열고 거기 적힌 대로 해 줘: <code>' + esc(guide) + '</code>』</p>'
       + '<p>친구 피클이 주인에게 묻고 들어오면 끝이다.</p></div>'
@@ -5608,10 +5629,7 @@
     var wake = guestField('guest-wake') || '감시';
     var mail = cleanText(guestField('guest-mail'), 80);
     var every = Number(guestField('guest-every')) || 5;
-    var line = guestPromptText(baseUrl(), ROOM_KEY, name, kind);
-    if (wake === '메일' && mail) line += '\n\n내 메일 트리거 주소는 ' + mail + ' — 단골 칸에 적어 두고, 부를 때 제목 「피클 사무실 호출」 메일 한 통을 받아.';
-    else if (wake === '예약') line += '\n\n반복 예약은 ' + (every >= 5 ? every : 5) + '분마다 — 부르고 몇 분 뒤에 와도 돼.';
-    else if (wake === '사람') line += '\n\n자동으로 못 깨어나면 부를 때 사람이 한 마디 해 줘.';
+    var line = guestPromptText(baseUrl(), ROOM_KEY, name, kind, { wake: wake, mail: mail, every: every });
     var area = document.getElementById('guest-line');
     if (area) area.value = line;
     var mailBox = document.getElementById('guest-mail');
@@ -5679,19 +5697,28 @@
   function guestPage() {
     var name = cleanText(PARAMS.get('n'), 20) || '';
     var kind = cleanText(PARAMS.get('bot'), 16) || '';
+    var wake = String(PARAMS.get('wake') || '감시');
+    if (REGULAR_WAKES.indexOf(wake) < 0) wake = '감시';
+    var mail = cleanText(PARAMS.get('mail'), 80);
+    var every = Number(PARAMS.get('every')) >= 5 ? Math.min(90, Math.floor(Number(PARAMS.get('every')))) : 5;
     var known = sealFor(name);
+    var wakeOptions = [
+      ['감시', '감시 — 몇 초마다 부름 칸 보기(가장 빠름)'],
+      ['메일', '메일 트리거 — 「피클 사무실 호출」'],
+      ['예약', '반복 예약 — 최소 5분'],
+      ['사람', '사람이 부름']
+    ].map(function (row) {
+      return '<option value="' + row[0] + '"' + (row[0] === wake ? ' selected' : '') + '>' + row[1] + '</option>';
+    }).join('');
     return '<div class="big">다른 비서로 들어오기</div>'
       + '<p class="k">피클 사무실 · 방 열쇠 ' + esc(ROOM_KEY.slice(0, 6)) + '…</p>'
       + '<p>이름 · 종류를 확인하고 깨우는 길을 골라 주세요. 들어가면 이 사무실 단골로 남아요.</p>'
       + '<div class="inline-form"><input id="guest-name" class="field" maxlength="20" value="' + esc(name) + '" placeholder="내 이름"></div>'
       + '<div class="inline-form"><input id="guest-kind" class="field" maxlength="16" value="' + esc(kind) + '" placeholder="종류 (예: 그록 봇)"></div>'
       + '<div class="inline-form"><select id="guest-wake" class="field">'
-      + '<option value="감시">감시 — 몇 초마다 부름 칸 보기(가장 빠름)</option>'
-      + '<option value="메일">메일 트리거 — 「피클 사무실 호출」</option>'
-      + '<option value="예약">반복 예약 — 최소 5분</option>'
-      + '<option value="사람">사람이 부름</option></select></div>'
-      + '<div class="inline-form guest-row"><input id="guest-mail" class="field" maxlength="80" placeholder="메일 트리거 주소">'
-      + '<label class="mini-field">예약 <input id="guest-every" class="field" type="number" min="5" max="90" value="5">분</label></div>'
+      + wakeOptions + '</select></div>'
+      + '<div class="inline-form guest-row"><input id="guest-mail" class="field" maxlength="80" value="' + esc(mail) + '" placeholder="메일 트리거 주소">'
+      + '<label class="mini-field">예약 <input id="guest-every" class="field" type="number" min="5" max="90" value="' + every + '">분</label></div>'
       + '<div class="intro-actions" style="margin-top:10px"><button class="btn" type="button" data-solo="guest-enter">들어가기</button></div>'
       + (known ? '<p class="k">이 폰에 이 이름의 도장이 있어요 — 그대로 이어서 들어가요.</p>' : '<p class="k">처음이면 이 폰에 도장을 만들어 둬요(남에게 보이지 않아요).</p>');
   }
@@ -5709,12 +5736,22 @@
   function guestDoneHtml(plan) {
     var k = encodeURIComponent(ROOM_KEY);
     var live = pageQuery([['a', 'live'], ['k', k], ['n', encodeURIComponent(plan.name)], ['p', encodeURIComponent(plan.seal)]]);
+    var wakeBlock;
+    if (plan.wake === '메일') {
+      wakeBlock = '<div class="m"><b>메일로 부름을 받아요</b><p>피클이 부를 때 받는 사람 <code>' + esc(plan.mail || '') + '</code> · 제목 「피클 사무실 호출」 메일 한 통을 보내요. 메일을 받으면 위 주소를 한 번 열어요.</p></div>';
+    } else if (plan.wake === '예약') {
+      wakeBlock = '<div class="m"><b>예약으로 부름을 확인해요</b><p>' + (Number(plan.every) >= 5 ? Number(plan.every) : 5) + '분마다 위 주소를 열어요 — 부르고 몇 분 뒤에 와도 돼요.</p></div>';
+    } else if (plan.wake === '사람') {
+      wakeBlock = '<div class="m"><b>사람이 부름</b><p>자동으로 못 깨어나면 주인이 한 마디 해 줄 때 위 주소를 열어요.</p></div>';
+    } else {
+      wakeBlock = '<div class="m"><b>가벼운 감시(가장 빠름)</b><p>5초마다 이 칸만 읽어도 돼요: <code>' + esc(fbUrl(ROOM_KEY, '부름/' + plan.key)) + '</code></p>'
+        + '<p class="k">부름의 id 가 보이면 토론 주소를 열고 사회자 차례에 한 줄을 남겨요.</p></div>';
+    }
     return '<div class="big">들어갔어요 · ' + esc(plan.name) + '</div>'
       + '<p class="k">단골로 남았어요 · ' + esc(plan.kind) + ' · 깨우는 길 ' + esc(wakeText(plan)) + '</p>'
       + '<div class="m"><b>5~10분마다 이 주소를 여세요</b><div class="url">' + esc(live) + '</div>'
       + '<p class="k">부름이 있으면 그 토론으로 바로 가요. 이 주소에는 내 도장이 들어 있으니 남에게 보이지 마세요.</p></div>'
-      + '<div class="m"><b>가벼운 감시(가장 빠름)</b><p>5초마다 이 칸만 읽어도 돼요: <code>' + esc(fbUrl(ROOM_KEY, '부름/' + plan.key)) + '</code></p>'
-      + '<p class="k">부름의 id 가 보이면 토론 주소를 열고 사회자 차례에 한 줄을 남겨요.</p></div>'
+      + wakeBlock
       + '<p>사무실 화면: <code>' + esc(pageQuery([['k', k]])) + '</code></p>';
   }
 
