@@ -43,6 +43,13 @@
   .tab.on { background: var(--paper); box-shadow: 0 2px 6px rgba(90, 64, 40, .08); }
   .summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 2px 12px; }
   .count { font-size: 17px; font-weight: 700; line-height: 1.35; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 0 2px 12px; }
+  .stat { border: 0; background: #f0e8db; border-radius: 14px; padding: 7px 3px 6px; font-family: inherit; color: var(--brown-dark); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; cursor: pointer; min-height: 56px; min-width: 0; }
+  .stat b { font-size: 20px; line-height: 1.15; font-weight: 800; white-space: nowrap; }
+  .stat span { font-size: 15px; line-height: 1.15; color: var(--brown); text-align: center; word-break: keep-all; }
+  .stat .stat-sub { font-size: 15px; line-height: 1.1; font-style: normal; color: var(--brown); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stat.alert { background: #fbe7df; }
+  .stat.alert b { color: #b2352b; }
   .mini-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
   .pill { font-size: 15px; color: var(--brown); background: #f0e8db; border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
   .pill-btn { border: 0; cursor: pointer; font-family: inherit; }
@@ -50,7 +57,7 @@
   .map-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; border-radius: 20px; overflow: hidden; background: #efe7da; border: 1px solid var(--line); box-shadow: 0 10px 24px rgba(90, 64, 40, .10); }
   .map-wrap .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   #people { position: absolute; inset: 0; }
-  .person { position: absolute; height: 12%; transform: translateX(-50%); border: 0; background: transparent; padding: 0; cursor: pointer; }
+  .person { position: absolute; height: 12%; width: 11%; transform: translateX(-50%); border: 0; background: transparent; padding: 0; cursor: pointer; }
   .person .bob { position: absolute; left: 50%; bottom: 0; height: 100%; transform: translateX(-50%) translateY(15%); display: flex; align-items: flex-end; justify-content: center; }
   .person .body { height: 100%; width: auto; display: block; }
   .person .name { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 700; line-height: 1.1; color: var(--brown-dark); background: rgba(255, 253, 248, .92); border-radius: 8px; padding: 2px 5px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -117,6 +124,7 @@
   .bub-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
   .plabel { position: absolute; display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; background: rgba(255, 253, 248, .94); border: 1px solid #e3d5bf; border-radius: 8px; color: var(--brown-dark); font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.2; white-space: nowrap; pointer-events: auto; cursor: pointer; }
   .plabel b { font-weight: 700; }
+  .plabel .pco { font-style: normal; font-size: 15px; line-height: 1; padding: 2px 5px; border-radius: 6px; background: #6d5c4b; color: #fffaf2; }
   .plabel .pbatt { font-size: 15px; font-weight: 800; }
   .pbatt.g { color: #2f6b43; }
   .pbatt.y { color: #8a6a15; }
@@ -374,10 +382,12 @@
   <section id="view-office">
     <div class="summary">
       <div id="count" class="count">아직 들어온 비서가 없어요</div>
-      <div class="mini-pills">
-        <span class="pill">3개 방</span>
-        <span id="on-count" class="pill">ON 0명</span>
-      </div>
+    </div>
+    <div class="stats" role="group" aria-label="오늘 숫자">
+      <button id="stat-working" class="stat" type="button"><b id="stat-working-n">0/0</b><span>일하는 중</span></button>
+      <button id="stat-today" class="stat" type="button"><b id="stat-today-n">0</b><span>오늘 맡긴 일</span></button>
+      <button id="stat-turn" class="stat" type="button"><b id="stat-turn-n">0</b><span>내 차례</span></button>
+      <button id="stat-debate" class="stat" type="button"><b id="stat-debate-n">0</b><span>토론</span><i id="stat-debate-sub" class="stat-sub" hidden></i></button>
     </div>
     <div id="mine-card" class="mine-card" hidden>
       <b>내 피클 데려오기</b>
@@ -445,28 +455,11 @@
         <span class="modal-meta">그록 봇 · 뮤즈 같은 다른 회사 비서</span>
         <button id="guest-close" class="modal-close" type="button">닫기</button>
       </div>
-      <p class="small-note">한 번만 붙여 넣으면 그 비서가 <b>단골</b>로 남아요. 그다음부터는 내 피클에게 「○○ 불러서 △△ 토론해」라고 말만 하면 돼요.</p>
-      <div class="inline-form">
-        <input id="guest-name" class="field" maxlength="20" placeholder="비서 이름 (예: 그록)">
-        <input id="guest-kind" class="field" maxlength="16" placeholder="종류 (예: 그록 봇)">
-      </div>
-      <div class="inline-form">
-        <select id="guest-wake" class="field">
-          <option value="감시">깨우는 길: 감시 (몇 초마다 부름 칸 보기 · 가장 빠름)</option>
-          <option value="메일">깨우는 길: 메일 트리거 (제목 「피클 사무실 호출」)</option>
-          <option value="예약">깨우는 길: 반복 예약 (최소 5분)</option>
-          <option value="사람">깨우는 길: 사람이 한 마디</option>
-        </select>
-      </div>
-      <div class="inline-form guest-row">
-        <input id="guest-mail" class="field" maxlength="80" placeholder="메일 트리거 주소">
-        <label class="mini-field">예약 <input id="guest-every" class="field" type="number" min="5" max="90" value="5">분</label>
-      </div>
+      <p class="small-note">그록 봇 · 뮤즈 같은 비서 채팅에 붙여 넣으면 스스로 들어와 단골이 돼요.</p>
       <textarea id="guest-line" class="field invite-text" rows="7" readonly></textarea>
       <div class="inline-form invite-actions">
-        <button id="guest-make" class="btn" type="button">한 줄 만들기</button>
-        <button id="guest-share" class="btn" type="button">공유하기</button>
-        <button id="guest-copy" class="btn ghost" type="button">복사</button>
+        <button id="guest-copy" class="btn" type="button">복사</button>
+        <button id="guest-share" class="btn ghost" type="button">공유하기</button>
       </div>
       <p id="guest-note" class="small-note" hidden></p>
       <p class="small-note">이 한 줄에는 방 열쇠만 들어 있어요. 그 비서가 스스로 도장을 만들어요.</p>
@@ -502,52 +495,270 @@
   };
 
   // 발밑 기준 퍼센트 자리. 작업실 6 · 대회의실 4 · 라운지 4.
-  var SPOTS = {
+  /*FLOOR:START*/
+  // 배경 그림(900×900)의 바닥 경계를 퍼센트로 잰 값 — 벽·창 밖으로 발이 나가지 않게 하는 울타리.
+  var IMG_W = 900, IMG_H = 900;
+  var FLOOR = {
+    work: [[31,22],[55,15],[61,19],[67,25],[77,41],[75,47],[66,50],[55,48],[42,46],[34,44],[29,34]],
+    meeting: [[14,42],[35,38],[37,44],[37,70],[14,72],[10,68],[10,48]],
+    lounge: [[40,48],[74,47],[78,54],[86,66],[88,72],[82,78],[64,90],[50,88],[42,82],[39,70],[40,58]],
+    corridor: [[37,42],[45,42],[44,52],[42,64],[40,72],[37,70],[36,56],[36,48]]
+  };
+
+  // 가구 — 배경 그림에서 잰 값(퍼센트). b = 네모 [왼,위,오른,아래] · p = 다각형 · c = 둥근 것 [가운데x,가운데y,반지름].
+  // 서는 자리 · 걷는 길은 여기 들어가지 못한다. 앉는 자리(SEATS)만 의자 · 소파 · 빈백 위에 오른다.
+  var FURNITURE = {
     work: [
-      { x: 34, y: 27 }, { x: 48, y: 20 }, { x: 57, y: 29 },
-      { x: 42, y: 36 }, { x: 67, y: 40 }, { x: 53, y: 47 }
+      { n: '책상', b: [29.5, 19, 42.5, 27.5] },
+      { n: '책상', b: [42.5, 13.5, 56.5, 21.5] },
+      { n: '책상', b: [53.5, 22.5, 67.5, 30.5] },
+      { n: '책상', b: [37.5, 28.5, 51.5, 37.5] },
+      { n: '책상', b: [62, 33.5, 76.5, 42.5] },
+      { n: '책상', b: [53, 38.5, 67.5, 47.5] },
+      { n: '화분', c: [60, 13.5, 3.2] },
+      { n: '화분', c: [41, 43, 3] }
     ],
     meeting: [
-      { x: 14, y: 50 }, { x: 23, y: 45 },
-      { x: 30, y: 56 }, { x: 19, y: 60 }
+      { n: '책장', b: [3, 33.5, 15.5, 44.5] },
+      { n: '회의 탁자', p: [[27, 40.5], [37, 54.5], [23.5, 61.5], [12.5, 46.5]] },
+      { n: '화분', c: [33.8, 39.5, 3] }
     ],
-    // 들어온 차례대로 앉으니 이웃 자리를 멀리 둔다(이름표 겹침 0)
     lounge: [
-      { x: 52, y: 77 }, { x: 78, y: 84 }, { x: 85, y: 64 },
-      { x: 58, y: 82 }, { x: 88, y: 71 }, { x: 68, y: 81 }
+      { n: '칸막이', p: [[39.5, 43.5], [66, 50], [66, 52.5], [40, 58]] },
+      { n: '소파', p: [[39.5, 54.5], [63, 52], [64, 63], [43, 67.5]] },
+      { n: '러그 위 탁자', c: [65, 71, 6.5] },
+      { n: '빈백', c: [77, 60.5, 5.8] },
+      { n: '빈백', c: [77.5, 71, 6.2] },
+      { n: '스탠드', c: [67, 53.5, 4.5] },
+      { n: '화분', c: [42, 68, 3] },
+      { n: '화분', c: [73, 57, 3] },
+      { n: '화분', c: [88.5, 49.5, 3] }
     ]
   };
 
-  // 걷는 길 — 그림의 바닥 위 점끼리만 잇는다(벽 · 칸막이 · 소파 · 탁자 · 빈백을 지나지 않게).
-  // 방을 옮길 때와 쉼터를 거닐 때 이 점들을 차례로 밟는다. 쉼터 자리(SPOTS.lounge)는 모두 여기 점이다.
-  var WALK = {
-    w0: { x: 44, y: 42, to: ['c1'] },
-    c1: { x: 39, y: 47, to: ['w0', 'c2'] },
-    c2: { x: 38.5, y: 58, to: ['c1', 'h2', 'm1', 'm12'] },
-    // 회의실 — 탁자 · 의자를 지나지 않게 바닥 둘레를 돈다(11/30 Q6 「의자 위로 지나감」).
-    m1: { x: 31, y: 64.5, to: ['c2', 'm2'] },
-    m2: { x: 33, y: 68.5, to: ['m1', 'm3'] },
-    m3: { x: 26, y: 69.5, to: ['m2', 'm4'] },
-    m4: { x: 18, y: 69.5, to: ['m3', 'm5'] },
-    m5: { x: 10, y: 67, to: ['m4', 'm6'] },
-    m6: { x: 7.5, y: 58, to: ['m5', 'm7'] },
-    m7: { x: 8, y: 48, to: ['m6', 'm8'] },
-    m8: { x: 13, y: 40, to: ['m7', 'm9'] },
-    m9: { x: 22, y: 38.5, to: ['m8', 'm10'] },
-    m10: { x: 31, y: 39.5, to: ['m9', 'm11'] },
-    m11: { x: 37.5, y: 46, to: ['m10', 'm12'] },
-    m12: { x: 38, y: 56, to: ['m11', 'c2'] },
-    h2: { x: 37, y: 66, to: ['c2', 'h3'] },
-    h3: { x: 38, y: 82, to: ['h2', 'f1'] },
-    f1: { x: 47, y: 84, to: ['h3', 'l1', 'l2'] },
-    l1: { x: 52, y: 77, to: ['f1', 'l2'] },
-    l2: { x: 58, y: 82, to: ['f1', 'l1', 'l3'] },
-    l3: { x: 68, y: 81, to: ['l2', 'l6'] },
-    l6: { x: 78, y: 84, to: ['l3', 'r1'] },
-    r1: { x: 86, y: 79, to: ['l6', 'l5'] },
-    l5: { x: 88, y: 71, to: ['r1', 'l4'] },
-    l4: { x: 85, y: 64, to: ['l5'] }
+  // 앉는 자리 — 의자 · 소파 · 빈백. 발밑이 여기 오면 그 위에 앉은 셈이다.
+  var SEATS = {
+    work: [
+      { n: '의자', x: 38, y: 29 }, { n: '의자', x: 51.5, y: 23.5 }, { n: '의자', x: 67, y: 32.5 },
+      { n: '의자', x: 47.5, y: 38.5 }, { n: '의자', x: 75, y: 44 }, { n: '의자', x: 67, y: 48.5 }
+    ],
+    meeting: [
+      { n: '의자', x: 16, y: 43.5 }, { n: '의자', x: 28, y: 41.5 }, { n: '의자', x: 11.5, y: 50 },
+      { n: '의자', x: 33.5, y: 48.5 }, { n: '의자', x: 20, y: 61 }, { n: '의자', x: 30, y: 61 },
+      { n: '의자', x: 35, y: 56 }, { n: '의자', x: 14.5, y: 56 }
+    ],
+    lounge: [
+      { n: '소파', x: 46, y: 66 }, { n: '소파', x: 52, y: 65 }, { n: '소파', x: 58, y: 63.8 },
+      { n: '빈백', x: 76.5, y: 64.3 }, { n: '빈백', x: 76.5, y: 75 }
+    ]
   };
+
+  function inBox(b, x, y) {
+    return x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+  }
+
+  function furnitureAt(room, x, y) {
+    var list = FURNITURE[room] || [];
+    for (var i = 0; i < list.length; i++) {
+      var f = list[i];
+      if (f.b) {
+        if (inBox(f.b, x, y)) return f.n;
+      } else if (f.c) {
+        var dx = f.c[0] - x, dy = f.c[1] - y;
+        if (dx * dx + dy * dy <= f.c[2] * f.c[2]) return f.n;
+      } else if (f.p && pointInPoly(f.p, x, y)) {
+        return f.n;
+      }
+    }
+    return '';
+  }
+
+  function furnitureAny(x, y) {
+    for (var r in FURNITURE) {
+      var hit = furnitureAt(r, x, y);
+      if (hit) return hit;
+    }
+    return '';
+  }
+
+  function seatAt(x, y) {
+    for (var r in SEATS) {
+      var list = SEATS[r];
+      for (var i = 0; i < list.length; i++) {
+        var dx = list[i].x - x, dy = list[i].y - y;
+        if (dx * dx + dy * dy <= 10.24) return list[i].n;
+      }
+    }
+    return '';
+  }
+
+  function standOk(room, x, y) {
+    return inRoomFloor(room, x, y) && !furnitureAt(room, x, y) && !seatAt(x, y);
+  }
+
+  function pointInPoly(poly, x, y) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], yi = poly[i][1];
+      var xj = poly[j][0], yj = poly[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  function inRoomFloor(room, x, y) {
+    return pointInPoly(FLOOR[room] || [], x, y) || pointInPoly(FLOOR.corridor, x, y);
+  }
+
+  function inAnyFloor(x, y) {
+    for (var r in FLOOR) if (pointInPoly(FLOOR[r], x, y)) return true;
+    return false;
+  }
+
+  function polygonCenter(poly) {
+    var sx = 0, sy = 0;
+    for (var i = 0; i < poly.length; i++) { sx += poly[i][0]; sy += poly[i][1]; }
+    return { x: sx / poly.length, y: sy / poly.length };
+  }
+
+  // 다각형 밖이면 안쪽으로 끌어온다 — 중심 쪽으로 1%씩 당겨 보고, 그래도 안 되면 촘촘한 격자에서 가장 가까운 안쪽 점.
+  function nearestInPoly(poly, x, y) {
+    if (pointInPoly(poly, x, y)) return { x: x, y: y };
+    var c = polygonCenter(poly);
+    for (var t = 1; t <= 100; t++) {
+      var px = x + (c.x - x) * t / 100;
+      var py = y + (c.y - y) * t / 100;
+      if (pointInPoly(poly, px, py)) return { x: px, y: py };
+    }
+    var best = { x: c.x, y: c.y };
+    var bestD = 1e9;
+    for (var gx = 0; gx <= 100; gx++) {
+      for (var gy = 0; gy <= 100; gy++) {
+        if (!pointInPoly(poly, gx, gy)) continue;
+        var dx = gx - x, dy = gy - y;
+        var d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = { x: gx, y: gy }; }
+      }
+    }
+    return best;
+  }
+
+  function nearestFloorAny(x, y) {
+    if (inAnyFloor(x, y)) return { x: x, y: y };
+    var best = null, bestD = 1e9;
+    for (var r in FLOOR) {
+      var p = nearestInPoly(FLOOR[r], x, y);
+      var dx = p.x - x, dy = p.y - y;
+      var d = dx * dx + dy * dy;
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best || { x: x, y: y };
+  }
+
+  // 자리가 모자랄 때 — 방 바닥 안에서 이미 쓴 자리와 몸 상자가 겹치지 않는 빈 곳을 찾는다.
+  function freeFloorSpot(room, used) {
+    var poly = FLOOR[room] || FLOOR.lounge;
+    var c = polygonCenter(poly);
+    var best = null;
+    var bestD = 1e9;
+    for (var gx = 2; gx <= 98; gx++) {
+      for (var gy = 2; gy <= 98; gy++) {
+        if (!standOk(room, gx, gy)) continue;
+        var free = true;
+        for (var i = 0; i < (used || []).length; i++) {
+          if (Math.abs(used[i].x - gx) < 11 && Math.abs(used[i].y - gy) < 12) { free = false; break; }
+        }
+        if (!free) continue;
+        var d = (gx - c.x) * (gx - c.x) + (gy - c.y) * (gy - c.y);
+        if (d < bestD) { bestD = d; best = { x: gx, y: gy }; }
+      }
+    }
+    return best;
+  }
+
+  // 울타리·가구 밖으로 나간 손 좌표를 가장 가까운 빈 바닥으로 당긴다.
+  function nearestFreeSpot(room, x, y) {
+    if (standOk(room, x, y)) return { x: x, y: y };
+    var best = null, bestD = 1e9;
+    for (var gx = 2; gx <= 98; gx++) {
+      for (var gy = 2; gy <= 98; gy++) {
+        if (!standOk(room, gx, gy)) continue;
+        var dx = gx - x, dy = gy - y, d = dx * dx + dy * dy;
+        if (d < bestD) { bestD = d; best = { x: gx, y: gy }; }
+      }
+    }
+    return best || { x: x, y: y };
+  }
+
+  // 그림이 칸에 꽉 차게(cover) 그려질 때 — 그림 퍼센트를 실제로 보이는 상자 퍼센트로 옮긴다.
+  function mapPercentToBox(imgW, imgH, boxW, boxH, x, y) {
+    if (!(boxW > 0 && boxH > 0 && imgW > 0 && imgH > 0)) return { x: x, y: y };
+    var scale = Math.max(boxW / imgW, boxH / imgH);
+    var drawW = imgW * scale, drawH = imgH * scale;
+    var ox = (boxW - drawW) / 2, oy = (boxH - drawH) / 2;
+    return { x: (ox + x / 100 * drawW) / boxW * 100, y: (oy + y / 100 * drawH) / boxH * 100 };
+  }
+
+  var SPOTS = {
+    work: [
+      { x: 44.5, y: 26 }, { x: 56, y: 34 }, { x: 69, y: 30 },
+      { x: 30.5, y: 30 }, { x: 34, y: 44.5 }, { x: 45, y: 44 }
+    ],
+    meeting: [
+      { x: 12, y: 66 }, { x: 23, y: 67.5 }, { x: 34, y: 65 },
+      { x: 10.2, y: 54 }, { x: 19.5, y: 41.2 }, { x: 32, y: 42 }
+    ],
+    lounge: [
+      { x: 46, y: 70 }, { x: 58, y: 70 }, { x: 84, y: 70 },
+      { x: 48, y: 84 }, { x: 60, y: 85 }, { x: 72, y: 83 }
+    ]
+  };
+
+  // 걷는 길 — 방 문턱과 복도만 잇는다. 점은 모두 바닥 안, 선분도 바닥 안(시험 바닥_시험.mjs).
+  var WALK = {
+    w0: { x: 44.5, y: 43.5, to: ['c1'] },
+    c1: { x: 37.5, y: 45, to: ['w0', 'c2'] },
+    c2: { x: 38.6, y: 55, to: ['c1', 'c3'] },
+    c3: { x: 37.5, y: 64, to: ['c2', 'c4', 'm1'] },
+    c4: { x: 38.5, y: 70, to: ['c3', 'h1'] },
+    h1: { x: 44, y: 74, to: ['c4', 'f1'] },
+    f1: { x: 46, y: 76, to: ['h1', 'l1'] },
+    l1: { x: 53, y: 81, to: ['f1', 'l2'] },
+    l2: { x: 61, y: 85, to: ['l1', 'l3'] },
+    l3: { x: 70, y: 85, to: ['l2', 'l4'] },
+    l4: { x: 78, y: 80, to: ['l3', 'l5'] },
+    l5: { x: 83, y: 75, to: ['l4', 'l6'] },
+    l6: { x: 83, y: 70, to: ['l5'] },
+    m1: { x: 34, y: 65.5, to: ['c3', 'm2'] },
+    m2: { x: 28, y: 67, to: ['m1', 'm3'] },
+    m3: { x: 20, y: 67.5, to: ['m2', 'm4'] },
+    m4: { x: 13.5, y: 66, to: ['m3', 'm5'] },
+    m5: { x: 10.8, y: 61, to: ['m4'] }
+  };
+
+  // 맞추기 — 손으로 적은 자리도 울타리 밖이면 가장 가까운 바닥 안으로 당긴다(지키는 한 줄).
+  (function clampGeometry() {
+    for (var r in SPOTS) {
+      for (var i = 0; i < SPOTS[r].length; i++) {
+        var p = SPOTS[r][i];
+        if (!standOk(r, p.x, p.y)) {
+          var q = nearestFreeSpot(r, p.x, p.y);
+          p.x = Math.round(q.x * 10) / 10;
+          p.y = Math.round(q.y * 10) / 10;
+        }
+      }
+    }
+    for (var id in WALK) {
+      var n = WALK[id];
+      if (!inAnyFloor(n.x, n.y) || furnitureAny(n.x, n.y) || seatAt(n.x, n.y)) {
+        var w = nearestFloorAny(n.x, n.y);
+        n.x = Math.round(w.x * 10) / 10;
+        n.y = Math.round(w.y * 10) / 10;
+      }
+    }
+  })();
+  /*FLOOR:END*/
+
   var office = { pickles: [], msgs: [], now: Date.now() };
   var motionOn = true;
   var selectedName = null;
@@ -1040,48 +1251,28 @@
     return base;
   }
 
-  // 사무실이 만든 한 줄 — 창에서 고른 깨우는 길(감시 · 메일 · 예약 · 사람)이 머리 안내 · ⑤ 단골 칸 값 · 브라우저 길 주소 세 곳에 그대로 실린다.
-  // 방 열쇠 말고 다른 비밀은 없다(도장은 받는 쪽이 만든다).
-  function guestPromptText(base, room, name, kind, opts) {
-    var o = opts || {};
-    var n = cleanText(name, 20) || '비서이름';
-    var kindText = cleanText(kind, 16) || '봇';
-    var wake = REGULAR_WAKES.indexOf(String(o.wake || '')) >= 0 ? String(o.wake) : '감시';
-    var mail = cleanText(o.mail, 80);
-    if (wake === '메일' && !mail) wake = '사람';
-    var every = Number(o.every) >= 5 ? Math.min(90, Math.floor(Number(o.every))) : 5;
+  // 사무실이 만든 한 줄(v11) — 받은 비서가 스스로 이름과 깨우는 길을 고른다. 방 열쇠 말고 다른 비밀은 없다.
+  // 고정 wake 값을 박지 않는다(감시만 되는지 메일 트리거가 있는지 그 비서가 안다).
+  function guestPromptText(base, room) {
     var k = encodeURIComponent(room);
     var db = String(DB_URL || '').replace(/\/+$/, '');
-    var key = safeKey(n);
-    var page = String(base || '') + '?a=guest&k=' + k + '&n=' + encodeURIComponent(n) + '&bot=' + encodeURIComponent(kindText)
-      + '&wake=' + encodeURIComponent(wake)
-      + (wake === '메일' ? '&mail=' + encodeURIComponent(mail) : '')
-      + (wake === '예약' ? '&every=' + String(every) : '');
-    var call = db + '/rooms/' + room + '/부름/' + key + '.json';
-    var head;
-    if (wake === '메일') {
-      head = '부름은 메일 트리거로 받아 — 네 메일 트리거 주소(' + mail + ')를 단골 칸에 적어 두고, 피클이 부를 때 제목 「피클 사무실 호출」 메일 한 통을 보내. '
-        + '메일을 받으면 부름 칸을 한 번 읽어: ' + call + '.';
-    } else if (wake === '예약') {
-      head = '부름은 ' + every + '분마다 반복 예약으로 확인해 — 부르고 그만큼 뒤에 와도 돼. 그때 부름 칸을 읽어: ' + call + '.';
-    } else if (wake === '사람') {
-      head = '자동으로 못 깨어나면 부를 때 사람이 한 마디 해 줘. 부름 칸: ' + call + '.';
-    } else {
-      head = '할 수 있으면 이 방 읽기 주소를 몇 초마다(5초쯤) 보는 가벼운 감시를 먼저 걸어 줘: ' + call + ' — 나(이름)를 부른 id 가 보이면 사무실 토론 주소를 열어 사회자 차례에 한 줄을 남겨. '
-        + '감시를 못 걸면 네 메일 트리거 주소를 알려 줘 — 단골 칸에 적어 두고 부를 때 제목 「피클 사무실 호출」 메일 한 통을 보내.';
-    }
-    var regularValue = '{"name":"' + n + '","kind":"' + kindText + '","k":"' + key + '","ts":<지금ms>,"pt":"<새 증명id>","wts":<그 증명 ts>,"wake":"' + wake + '"'
-      + (wake === '메일' ? ',"mail":"' + String(mail).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"' : '')
-      + (wake === '예약' ? ',"every":' + every : '')
-      + '}';
-    return '피클 사무실에 「' + n + '」 비서로 들어와 줘. ' + head + ' '
-      + '브라우저가 있으면 이 주소를 열고 이름을 확인한 뒤 「들어가기」를 눌러 줘: ' + page + ' · '
-      + '브라우저가 없으면 명령줄로: ① 내 도장 비밀을 24자 넘게 만든다 '
-      + '② PUT ' + db + '/도장/' + room + '/' + key + '/<내 도장 비밀>.json ← {"t":true,"op":""} '
-      + '③ PUT ' + db + '/증명/' + room + '/<증명id>.json ← {"n":"' + key + '","s":"<내 도장 비밀>","ts":<지금ms>} '
-      + '④ PUT ' + db + '/rooms/' + room + '/피클/' + key + '.json ← {"name":"' + n + '","state":"쉬는중","ts":<지금ms>,"wts":<같은ms>,"pt":"<증명id>"} '
-      + '⑤ 새 증명을 하나 더 쓴 뒤 PUT ' + db + '/rooms/' + room + '/단골/' + key + '.json ← ' + regularValue + ' '
-      + '⑥ 쓴 증명마다 한 번씩 PUT ' + db + '/쓰임/' + room + '/<증명id>.json ← true (안 쓰면 120초 안에 남이 같은 증명으로 단골 칸을 바꿔치기할 수 있어)';
+    var page = String(base || '') + '?a=guest&k=' + k;
+    var live = String(base || '') + '?a=live&k=' + k;
+    var call = db + '/rooms/' + room + '/부름/';
+    return '피클 사무실에 다른 비서로 들어와 줘. 이 한 줄에는 방 열쇠만 있어. '
+      + '① 네 이름은 네가 정해 — 단골 칸에 같은 이름이 있고 네가 아니면 뒤에 숫자를 붙여(예: 그록대장2). '
+      + '② 깨우는 길도 네가 골라 — 감시를 걸 수 있으면 「감시」 · 메일 트리거가 있으면 「메일」 + 네 트리거 주소 · 반복 예약만 되면 「예약」 + 간격(최소 5분) · 다 안 되면 「사람」. '
+      + '③ 이 방 부름 칸(' + call + ')에 전에 걸어 둔 부름이 있으면 새로 만들지 말고 그 부름을 그대로 이어서 써. '
+      + '④ 명령줄(HTTP)을 쓸 수 있으면 지금 이 길로 단골 칸에 네가 고른 wake · mail · every 를 적어 — '
+      + '내 도장 비밀을 24자 넘게 만든다 → PUT ' + db + '/도장/' + room + '/<네 열쇠>/<내 도장 비밀>.json ← {"t":true,"op":""} → '
+      + 'PUT ' + db + '/증명/' + room + '/<증명id>.json ← {"n":"<네 열쇠>","s":"<내 도장 비밀>","ts":<지금ms>} → '
+      + 'PUT ' + db + '/rooms/' + room + '/피클/<네 열쇠>.json ← {"name":"<네 이름>","state":"쉬는중","ts":<지금ms>,"wts":<같은ms>,"pt":"<증명id>","guest":1,"kind":"<종류>"} → '
+      + '새 증명을 하나 더 쓴 뒤 PUT ' + db + '/rooms/' + room + '/단골/<네 열쇠>.json ← '
+      + '{"name":"<네 이름>","kind":"<종류>","k":"<네 열쇠>","ts":<지금ms>,"wts":<같은ms>,"pt":"<증명id>","wake":"<고른 길>","mail":"<메일 트리거 주소, 메일일 때>","every":<분, 예약일 때>} → '
+      + '쓴 증명마다 PUT ' + db + '/쓰임/' + room + '/<증명id>.json ← true. '
+      + '⑤ 명령줄을 못 쓰면 브라우저 주소 하나만 열어 — ' + page + ' 에 &n=<네 이름>&bot=<종류>&wake=<고른 길>&mail=<메일 주소, 메일일 때>&every=<분, 예약일 때> 를 네가 채워. '
+      + '⑥ 남은 한도(%)를 알면 들를 때 함께 적고, 모르면 적지 마(지어내지 마). '
+      + '⑦ 그다음 5~10분마다 ' + live + '&n=<네 이름>&p=<네 도장 비밀> 를 열어 부름을 확인해.';
   }
 
   // 다른 비서가 처음 들어올 때 — 새 이름이면 스스로 도장을 만들고, 단골 칸까지 한 번에 남긴다.
@@ -1098,8 +1289,20 @@
     var room = String(params.room || '');
     if (!name) return { ok: false, error: 'no_name' };
     if (!room) return { ok: false, error: 'no_room' };
-    var key = safeKey(name);
     var map = (state && state['피클']) || {};
+    var regs = (state && state['단골']) || {};
+    var calls = (state && state['부름']) || {};
+    // 같은 이름이 남에게 있으면 뒤에 숫자 — 전에 걸어 둔 부름이 있는 이름은 그대로 이어 쓴다.
+    if (!seal) {
+      var baseName = name;
+      var tail = 2;
+      while ((map[safeKey(name)] || regs[safeKey(name)]) && !calls[safeKey(name)]) {
+        name = cleanText(baseName + tail, 20);
+        tail += 1;
+        if (tail > 99) break;
+      }
+    }
+    var key = safeKey(name);
     var old = map[key] || null;
     var freshSeal = '';
     if (!seal && !old) {
@@ -2363,7 +2566,6 @@
         }
         for (var n = 0; n < (names || []).length && !hit; n++) {
           var nm = names[n];
-          if (nm.name && item.name && nm.name === item.name) continue;
           if (boxesHit(left, top, w, h, nm.left, nm.top, nm.width, nm.height, 3)) hit = true;
         }
         if (!hit) break;
@@ -2378,18 +2580,19 @@
     return out;
   }
 
-  // 이름표(이름 + 배터리 + 상태 점)를 발밑에 붙이고, 서로·다른 사람 몸을 비켜 2px씩 내린다.
+  // 이름표(이름 + 한도/들른 때 + 상태 점)는 인물 머리 바로 위에 붙는다(서 있음 · 앉음 · 회의실 자리 모두).
+  // 이름표끼리 · 이름표와 다른 사람 몸이 겹치면 살짝 위로 · 옆으로 비켜 놓는다.
   function packLabels(items, bodies, box) {
     var out = [];
     var list = (items || []).slice(0).sort(function (a, b) { return a.y - b.y; });
     var hitAt = function (left, top, w, h, name) {
       for (var o = 0; o < out.length; o++) {
-        if (boxesHit(left, top, w, h, out[o].left, out[o].top, out[o].width, out[o].height, 2)) return true;
+        if (boxesHit(left, top, w, h, out[o].left, out[o].top, out[o].width, out[o].height, 0)) return true;
       }
       for (var b = 0; b < (bodies || []).length; b++) {
         var body = bodies[b];
         if (body.name && name && body.name === name) continue;
-        if (boxesHit(left, top, w, h, body.left, body.top, body.width, body.height, 2)) return true;
+        if (boxesHit(left, top, w, h, body.left, body.top, body.width, body.height, 1)) return true;
       }
       return false;
     };
@@ -2404,22 +2607,31 @@
         if (v + w > box.w - 4) v = box.w - 4 - w;
         return v;
       };
-      var spots = [
-        { left: clampLeft(Math.round(item.x - w / 2)), top: Math.round(item.y + 2) },
-        { left: clampLeft(Math.round(body0 ? body0.left + body0.width + 6 : item.x + 10)), top: Math.round(item.y - h + 4) },
-        { left: clampLeft(Math.round(body0 ? body0.left - w - 6 : item.x - w - 10)), top: Math.round(item.y - h + 4) },
-        { left: clampLeft(Math.round(item.x - w / 2)), top: Math.round(item.y + h + 4) }
-      ];
+      var head = body0 ? body0.top : Math.round(item.y);
+      var cx = body0 ? body0.left + body0.width / 2 : item.x;
+      var row0 = Math.round(head - h - 3);
+      var row1 = Math.round(head - h - 3 - (h + 4));
+      var row2 = Math.round(head - h - 3 - 2 * (h + 4));
+      // 머리 위 두 줄 안에서 좌우로 비켜 자리를 찾는다(말풍선이 올라갈 맨 위는 비워 둔다).
+      var spots = [];
+      var rows = [row0, row1, row2];
+      var shifts = [0, w + 4, -w - 4, 2 * (w + 4), -2 * (w + 4)];
+      for (var ri = 0; ri < rows.length; ri++) {
+        for (var si2 = 0; si2 < shifts.length; si2++) {
+          spots.push({ left: clampLeft(Math.round(cx - w / 2 + shifts[si2])), top: rows[ri] });
+        }
+      }
+      spots.push({ left: clampLeft(Math.round(cx - w / 2)), top: Math.round(head + (body0 ? body0.height : 60) + 3) });
       var spot = null;
       for (var si = 0; si < spots.length && !spot; si++) {
         if (spots[si].top < 2 || spots[si].top + h > box.h - 2) continue;
         if (!hitAt(spots[si].left, spots[si].top, w, h, item.name)) spot = spots[si];
       }
       if (!spot) {
-        var left = clampLeft(Math.round(item.x - w / 2));
-        var top = Math.round(item.y + 2);
+        var left = clampLeft(Math.round(cx - w / 2));
+        var top = row1 - (h + 4);
         var tries = 0;
-        while (tries < 200 && hitAt(left, top, w, h, item.name)) { top += 2; tries += 1; }
+        while (tries < 30 && (hitAt(left, top, w, h, item.name) || top < 2)) { top -= 2; tries += 1; }
         spot = { left: left, top: top };
       }
       var top = spot.top;
@@ -2427,6 +2639,72 @@
       out.push({ id: String(item.id || ''), name: String(item.name || ''), left: spot.left, top: top, width: w, height: h });
     }
     return out;
+  }
+
+  // ── 한 방에서 그림이 겹치지 않게(v11) — 주인이 고른 look 은 먼저 잡고, 나머지는 남은 그림을 차례로. ──
+  function assignSpriteSlots(list, count) {
+    var n = Math.max(1, Math.floor(Number(count) || 1));
+    var people = list || [];
+    var out = [];
+    var used = {};
+    var i;
+    for (i = 0; i < people.length; i++) out.push(null);
+    for (i = 0; i < people.length; i++) {
+      var look = people[i] ? people[i].look : null;
+      if (look == null || !(look >= 0 && look < n) || used[look]) continue;
+      used[look] = true;
+      out[i] = look;
+    }
+    var next = 0;
+    for (i = 0; i < people.length; i++) {
+      if (out[i] != null) continue;
+      var tries = 0;
+      while (used[next % n] && tries < n) { next += 1; tries += 1; }
+      out[i] = next % n;
+      used[out[i]] = true;
+      next += 1;
+    }
+    return out;
+  }
+
+  // ── 머리 위 한도 칸(v11) — 값이 있으면 배터리 %, 모르면 쓸모 있는 것(깨우는 길 · 마지막 들른 때). ──
+  function wakeMark(p) {
+    var w = String((p && p.wake) || '');
+    if (w === '메일') return '메일';
+    if (w === '예약') return '예약';
+    if (w === '사람') return '사람';
+    return '감시';
+  }
+
+  function agoText(ts, now) {
+    var ms = Number(now) - Number(ts);
+    if (!(ms >= 0)) return '';
+    var m = Math.floor(ms / 60000);
+    if (m < 1) return '방금';
+    if (m < 60) return m + '분 전';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + '시간 전';
+    return Math.floor(h / 24) + '일 전';
+  }
+
+  function personBadge(p, now) {
+    var value = p ? p.battery : '';
+    var n = Number(value);
+    if (value != null && value !== '' && value !== '?' && n >= 0 && isFinite(n)) return n + '%';
+    var last = agoText(p ? p.ts : 0, now || Date.now());
+    if (p && p.guest) return wakeMark(p) + (last ? ' · ' + last : '');
+    return last || '들른 때 모름';
+  }
+
+  // 손님 비서 이름표에 붙는 회사 표지 한두 자 — 피클과 한눈에 갈린다.
+  function personCompany(p) {
+    if (!p || !p.guest) return '';
+    var kind = String(p.kind || '');
+    if (kind.indexOf('그록') >= 0) return '그';
+    if (kind.indexOf('뮤즈') >= 0) return '뮤';
+    if (kind.indexOf('제미나이') >= 0 || kind.toLowerCase().indexOf('gemini') >= 0) return '제';
+    if (kind.indexOf('피클') >= 0) return '피';
+    return '봇';
   }
   /*CORE:END*/
 
@@ -2467,11 +2745,20 @@
   function officeFromState() {
     var now = Date.now();
     var pickles = picklesOf(roomState);
+    var slots = assignSpriteSlots(pickles, (typeof SPRITES !== 'undefined' && SPRITES && SPRITES.length) ? SPRITES.length : 7);
+    var regs = roomState['단골'] || {};
     for (var i = 0; i < pickles.length; i++) {
       var p = pickles[i];
       var age = now - p.ts;
       p.on = age >= 0 && age <= 2 * 60 * 60 * 1000;
       p.pairs = pairsOf(roomState, p.name);
+      p.slot = slots[i];
+      var reg = regs[safeKey(p.name)];
+      if (reg) {
+        p.wake = String(reg.wake || '');
+        if (!p.kind) p.kind = String(reg.kind || '');
+        if (!p.guest) p.guest = true;
+      }
     }
     allMessages = messagesOf(roomState);
     var tail = allMessages.slice(Math.max(0, allMessages.length - 200));
@@ -2481,7 +2768,7 @@
       msgs.push({
         id: m.id, from: m.from, to: m.to, text: m.text, ts: m.ts,
         kind: m.kind, state: m.state, reply: m.reply,
-        date: m.date, time: m.time, place: m.place,
+        date: m.date, time: m.time, place: m.place, day: m.day,
         link: m.link, doneTs: m.doneTs
       });
     }
@@ -2712,7 +2999,9 @@
   function spritePair(p) {
     if (!SPRITES || !SPRITES.length) return { stand: '', sit: null };
     var idx;
-    if (p.look != null && p.look >= 0 && p.look < SPRITES.length) {
+    if (p.slot != null && p.slot >= 0 && p.slot < SPRITES.length) {
+      idx = p.slot;
+    } else if (p.look != null && p.look >= 0 && p.look < SPRITES.length) {
       idx = p.look;
     } else if (p.seq) {
       idx = (p.seq - 1) % SPRITES.length;
@@ -2729,7 +3018,7 @@
   function spriteSrc(p, standing) {
     var pair = spritePair(p);
     if (standing) return pair.stand;
-    return roomFor(p.state) === 'lounge' ? pair.stand : (pair.sit || pair.stand);
+    return pair.sit || pair.stand;
   }
 
   function minutesAgo(ts) {
@@ -2758,23 +3047,20 @@
       var p = list[i];
       var room = roomFor(p.state);
       if (active && room !== 'work' && debatedBy(active, p.name)) room = 'meeting';
-      var order = [room, 'work', 'meeting', 'lounge'];
       var spot = null;
-      var spotIndex = 0;
-      for (var j = 0; j < order.length; j++) {
-        var r = order[j];
-        if (used[r] < SPOTS[r].length) {
-          spot = SPOTS[r][used[r]];
-          spotIndex = used[r];
-          used[r] += 1;
-          break;
-        }
+      var kind = '';
+      var seatIndex = used[room] || 0;
+      var seats = SEATS[room] || [];
+      if (seatIndex < seats.length) {
+        spot = { x: seats[seatIndex].x, y: seats[seatIndex].y };
+        kind = seats[seatIndex].n;
+        used[room] = seatIndex + 1;
       }
       if (!spot) {
-        spot = { x: 50 + ((i % 5) - 2) * 4, y: 50 + (Math.floor(i / 5) % 3) * 4 };
-        spotIndex = 99;
+        spot = freeFloorSpot(room, out) || { x: 50, y: 50 };
+        kind = '';
       }
-      out.push({ p: p, room: room, x: spot.x, y: spot.y, key: room + '-' + spotIndex });
+      out.push({ p: p, room: room, x: spot.x, y: spot.y, key: room + '-' + (kind ? 's' : 'f') + (kind ? seatIndex : i), kind: kind });
     }
     return out;
   }
@@ -2887,10 +3173,13 @@
       var left = rect.left - wrapRect.left;
       var top = rect.top - wrapRect.top;
       bodies.push({ name: person.name, left: left, top: top, width: rect.width, height: rect.height });
-      labelItems.push({ name: person.name, x: left + rect.width / 2, y: top + rect.height, width: 0, height: 20, node: null });
+      labelItems.push({ name: person.name, x: left + rect.width / 2, y: top, width: 0, height: 20, node: null });
+      var badge = personBadge(person, Date.now());
+      var company = personCompany(person);
       html += '<button type="button" class="plabel" data-label="' + esc(person.name) + '" style="visibility:hidden">'
+        + (company ? '<em class="pco">' + esc(company) + '</em>' : '')
         + '<b>' + esc(person.name) + '</b>'
-        + '<span class="pbatt ' + batteryClass(person.battery) + '">' + (person.guest ? '단골' : batteryText(person.battery)) + '</span>'
+        + '<span class="pbatt ' + batteryClass(person.battery) + '">' + esc(badge) + '</span>'
         + (person.on ? '<i class="pdot"></i>' : '')
         + '</button>';
     }
@@ -2904,32 +3193,6 @@
         labelItems[li].height = nodes[n].offsetHeight;
       }
     }
-    var labels = packLabels(labelItems, bodies, box);
-    for (var l = 0; l < labels.length; l++) {
-      for (var lj = 0; lj < labelItems.length; lj++) {
-        if (labelItems[lj].name !== labels[l].name || !labelItems[lj].node) continue;
-        labelItems[lj].node.style.left = labels[l].left + 'px';
-        labelItems[lj].node.style.top = labels[l].top + 'px';
-        labelItems[lj].node.style.visibility = 'visible';
-      }
-    }
-    // 이름표와 인물을 잇는 가는 선 — 층층이 내려가도 누가 누군지 이어진다.
-    var marks = '';
-    for (var m1 = 0; m1 < labels.length; m1++) {
-      var body1 = null;
-      for (var mb = 0; mb < bodies.length; mb++) if (bodies[mb].name === labels[m1].name) body1 = bodies[mb];
-      if (!body1) continue;
-      var sx = body1.left + body1.width / 2;
-      var sy = body1.top + body1.height;
-      var ex = labels[m1].left + labels[m1].width / 2;
-      var ey = labels[m1].top;
-      var dx = ex - sx, dy = ey - sy;
-      var len = Math.round(Math.sqrt(dx * dx + dy * dy));
-      var ang = Math.atan2(dy, dx) * 180 / Math.PI;
-      marks += '<i class="plead" style="left:' + Math.round(sx) + 'px;top:' + Math.round(sy) + 'px;width:' + len + 'px;transform:rotate(' + ang.toFixed(1) + 'deg)"></i>';
-      marks += '<i class="plead-dot" style="left:' + Math.round(sx) + 'px;top:' + Math.round(sy) + 'px"></i>';
-    }
-    if (marks) layer.insertAdjacentHTML('afterbegin', marks);
     // 글 높이를 먼저 재서 상자를 글이 맞게 늘린다(둘째 줄 잘림 0 · 넘치면 …).
     var bw = Math.round(Math.min(150, box.w * 0.46));
     var items = [];
@@ -2953,7 +3216,8 @@
       item.height = btn.offsetHeight;
       items.push(item);
     }
-    var bubbles = packBubbles(items, bodies.concat(labels), box, { max: 1 });
+    // 말풍선을 먼저 놓고(머리 위), 이름표는 그 자리를 피해 머리 위 두 줄 안에서 자리 잡는다.
+    var bubbles = packBubbles(items, bodies, box, { max: 1 });
     var placedNames = {};
     for (var b = 0; b < bubbles.length; b++) {
       var one = bubbles[b];
@@ -2970,6 +3234,34 @@
     for (var ir = 0; ir < items.length; ir++) {
       if (!placedNames[items[ir].name] && items[ir].node) items[ir].node.remove();
     }
+    var bubbleBoxes = [];
+    for (var bb2 = 0; bb2 < bubbles.length; bb2++) bubbleBoxes.push({ name: bubbles[bb2].name, left: bubbles[bb2].left, top: bubbles[bb2].top, width: bubbles[bb2].width, height: bubbles[bb2].height });
+    var labels = packLabels(labelItems, bodies.concat(bubbleBoxes), box);
+    for (var l = 0; l < labels.length; l++) {
+      for (var lj = 0; lj < labelItems.length; lj++) {
+        if (labelItems[lj].name !== labels[l].name || !labelItems[lj].node) continue;
+        labelItems[lj].node.style.left = labels[l].left + 'px';
+        labelItems[lj].node.style.top = labels[l].top + 'px';
+        labelItems[lj].node.style.visibility = 'visible';
+      }
+    }
+    // 이름표와 인물을 잇는 가는 선 — 머리에서 이름표까지, 비켜 놓아도 누가 누군지 이어진다.
+    var marks = '';
+    for (var m1 = 0; m1 < labels.length; m1++) {
+      var body1 = null;
+      for (var mb = 0; mb < bodies.length; mb++) if (bodies[mb].name === labels[m1].name) body1 = bodies[mb];
+      if (!body1) continue;
+      var sx = body1.left + body1.width / 2;
+      var sy = body1.top;
+      var ex = labels[m1].left + labels[m1].width / 2;
+      var ey = labels[m1].top + labels[m1].height;
+      var dx = ex - sx, dy = ey - sy;
+      var len = Math.round(Math.sqrt(dx * dx + dy * dy));
+      var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+      marks += '<i class="plead" style="left:' + Math.round(sx) + 'px;top:' + Math.round(sy) + 'px;width:' + len + 'px;transform:rotate(' + ang.toFixed(1) + 'deg)"></i>';
+      marks += '<i class="plead-dot" style="left:' + Math.round(sx) + 'px;top:' + Math.round(sy) + 'px"></i>';
+    }
+    if (marks) layer.insertAdjacentHTML('afterbegin', marks);
     var boxes = [];
     for (var b2 = 0; b2 < bubbles.length; b2++) boxes.push({ kind: 'bubble', name: bubbles[b2].name, left: bubbles[b2].left, top: bubbles[b2].top, width: bubbles[b2].width, height: bubbles[b2].height });
     for (var l2 = 0; l2 < labels.length; l2++) {
@@ -2984,6 +3276,16 @@
       }
     }
     var diag = { count: bubbles.length, labels: labels.length, overlaps: 0, clipped: 0 };
+    var bodyOverlaps = 0;
+    var bodyHitNames = [];
+    for (var ba = 0; ba < bodies.length; ba++) {
+      for (var bb = ba + 1; bb < bodies.length; bb++) {
+        if (boxesHit(bodies[ba].left, bodies[ba].top, bodies[ba].width, bodies[ba].height, bodies[bb].left, bodies[bb].top, bodies[bb].width, bodies[bb].height, 0)) {
+          bodyOverlaps += 1;
+          bodyHitNames.push(bodies[ba].name + '-' + bodies[bb].name);
+        }
+      }
+    }
     for (var a = 0; a < boxes.length; a++) {
       var A = boxes[a];
       if (A.left < 0 || A.top < 0 || A.left + A.width > box.w || A.top + A.height > box.h) diag.clipped += 1;
@@ -3009,12 +3311,38 @@
       d.hidden = true;
       wrap.appendChild(d);
     }
-    d.textContent = '말풍선 ' + diag.count + ' · 이름표 ' + diag.labels + ' · 겹침 ' + diag.overlaps + ' · 잘림 ' + diag.clipped + ' · 글잘림 ' + textClip;
+    d.textContent = '말풍선 ' + diag.count + ' · 이름표 ' + diag.labels + ' · 겹침 ' + diag.overlaps + ' · 잘림 ' + diag.clipped + ' · 글잘림 ' + textClip + ' · 몸겹침 ' + bodyOverlaps + (bodyHitNames.length ? '(' + bodyHitNames.join(',') + ')' : '');
+
+    // 발밑이 무엇 위에 있는지 — 읽기 전용 진단. 관제·시험이 이 값으로 「무엇 위에 있나」 표를 만든다.
+    var fd = document.getElementById('floor-diag');
+    if (!fd) {
+      fd = document.createElement('div');
+      fd.id = 'floor-diag';
+      fd.hidden = true;
+      wrap.appendChild(fd);
+    }
+    var rows = [];
+    for (var fk in motion) {
+      var fs2 = motion[fk];
+      if (!fs2) continue;
+      rows.push({
+        n: fs2.p ? fs2.p.name : decodeURIComponent(fk),
+        room: fs2.room,
+        x: Math.round(fs2.x * 10) / 10,
+        y: Math.round(fs2.y * 10) / 10,
+        w: fs2.walking ? 1 : 0,
+        seat: seatAt(fs2.x, fs2.y),
+        furn: furnitureAny(fs2.x, fs2.y),
+        floor: inAnyFloor(fs2.x, fs2.y) ? 1 : 0
+      });
+    }
+    fd.textContent = JSON.stringify(rows);
   }
 
   function positionEl(el, x, y) {
-    el.style.left = x + '%';
-    el.style.bottom = (100 - y) + '%';
+    var box = mapPercentToBox(IMG_W, IMG_H, peopleEl.clientWidth || 1, peopleEl.clientHeight || 1, x, y);
+    el.style.left = box.x + '%';
+    el.style.bottom = (100 - box.y) + '%';
     el.style.zIndex = String(Math.round(y));
   }
 
@@ -3075,7 +3403,6 @@
   function nodeFor(room, x, y) {
     var best = null, bestD = Infinity;
     for (var id in WALK) {
-      if (id.charAt(0) !== 'l' && room === 'lounge') continue;
       var dx = WALK[id].x - x, dy = WALK[id].y - y, d = dx * dx + dy * dy;
       if (d < bestD) { bestD = d; best = id; }
     }
@@ -3113,6 +3440,18 @@
     return pts;
   }
 
+  function routeFromEntry(entry, place) {
+    var ids = routeIds(entry, nodeFor(place.room, place.x, place.y));
+    var pts = [];
+    for (var i = 1; i < ids.length; i++) {
+      var n = WALK[ids[i]];
+      pts.push({ x: n.x, y: n.y });
+    }
+    var last = pts[pts.length - 1];
+    if (!last || Math.abs(last.x - place.x) + Math.abs(last.y - place.y) >= 0.5) pts.push({ x: place.x, y: place.y });
+    return pts;
+  }
+
   // 점을 차례로 밟으며 걷는다 — 거리에 맞춘 같은 빠르기 · 꺾일 때마다 보는 쪽을 바꿈.
   function walkRoute(p, points, place) {
     var key = pkey(p);
@@ -3121,6 +3460,7 @@
     if (!el || !st) return;
     st.walking = true;
     st.standing = false;
+    st.waits = 0;
     st.target = place;
     clearPersonTimers(key);
     var cur0 = st.p || p;
@@ -3131,7 +3471,16 @@
         finishWalk(st.p || p, place);
         return;
       }
-      var pt = points[i++];
+      var pt = points[i];
+      if (pathBlocked(key, st, pt)) makeWay(key, st, pt);
+      if ((st.waits || 0) < 12 && pathBlocked(key, st, pt)) {
+        st.waits = (st.waits || 0) + 1;
+        var tw = setTimeout(leg, 350);
+        st.timers.push(tw);
+        return;
+      }
+      st.waits = 0;
+      i += 1;
       var dx = pt.x - st.x, dy = pt.y - st.y;
       var sec = Math.max(0.5, Math.sqrt(dx * dx + dy * dy) * 0.085);
       el.className = 'person walking' + (dx < 0 ? ' flip' : '');
@@ -3204,19 +3553,18 @@
     var el = personEls[key];
     var st = motion[key];
     st.p = p;
-    if (st.room !== place.room) {
-      if (motionOn) {
-        if (!st.walking) walkViaDoor(p, place);
-      } else {
-        snapTo(p, place);
-      }
+    if (st.pending) {
+      if (st.pending.room !== place.room || st.pending.key !== place.key) st.pending = place;
       return;
     }
-    if (place.room !== 'lounge' && st.key !== place.key) {
-      if (motionOn) {
-        if (!st.walking) walkDirect(p, place);
+    if (st.room !== place.room || (place.room !== 'lounge' && st.key !== place.key)) {
+      if (anyWalking(key)) { st.pending = place; return; }
+      if (st.room !== place.room) {
+        if (motionOn) walkViaDoor(p, place);
+        else snapTo(p, place);
       } else {
-        snapTo(p, place);
+        if (motionOn) walkDirect(p, place);
+        else snapTo(p, place);
       }
       return;
     }
@@ -3256,21 +3604,127 @@
     renderHeadLayer();
   }
 
+  // 「오늘 맡긴 일」 — 오늘(day 칸) 맡긴 일 가운데 끝난 수 / 전체. 지어낸 값 없이 방 값만 센다.
+  function todayTasks() {
+    var day = dayKey();
+    var start = new Date();
+    start.setHours(0, 0, 0, 0);
+    var done = 0, total = 0;
+    var msgs = office.msgs || [];
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i];
+      if (m.kind !== '일') continue;
+      var mine = m.day ? String(m.day) === day : (Number(m.ts) >= start.getTime());
+      if (!mine) continue;
+      total += 1;
+      if (m.state === '끝') done += 1;
+    }
+    return { done: done, total: total };
+  }
+
+  function seenReplies() {
+    try { return JSON.parse(localStorage.getItem('pickles_seen_replies') || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  // 회의실을 열면 나에게 온 답을 읽은 것으로 친다(읽음 표시는 이 폰에만).
+  function markRepliesSeen() {
+    var me = myName();
+    var seen = seenReplies();
+    var msgs = office.msgs || [];
+    for (var i = 0; i < msgs.length; i++) {
+      var m = msgs[i];
+      if (m.to === me && m.from !== me && m.reply) seen[m.id] = 1;
+    }
+    var ids = Object.keys(seen);
+    if (ids.length > 300) {
+      var keep = {};
+      for (var j = ids.length - 300; j < ids.length; j++) keep[ids[j]] = 1;
+      seen = keep;
+    }
+    savePref('pickles_seen_replies', JSON.stringify(seen));
+  }
+
+  function statNumbers() {
+    var list = office.pickles || [];
+    var working = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].state === '일하는중' || list[i].state === '회의중') working += 1;
+    }
+    var tasks = todayTasks();
+    var me = myName();
+    var turn = 0, running = 0, one = null;
+    var debates = office.debates || [];
+    for (var d = 0; d < debates.length; d++) {
+      var deb = debates[d];
+      if (deb.status === '확인') turn += 1;
+      if (deb.status !== '멈춤' && deb.status !== '확정') {
+        running += 1;
+        if (!one) one = deb;
+      }
+    }
+    var seen = seenReplies();
+    var msgs = office.msgs || [];
+    for (var m2 = 0; m2 < msgs.length; m2++) {
+      var msg = msgs[m2];
+      if (msg.to !== me || msg.from === me) continue;
+      if ((msg.kind === '약속' || msg.kind === '짝요청') && msg.state === '기다림') turn += 1;
+      else if (msg.reply && !seen[msg.id] && (msg.state === '수락' || msg.state === '거절' || msg.state === '다른시간')) turn += 1;
+    }
+    return { working: working, on: list.length, done: tasks.done, all: tasks.total, turn: turn, running: running, one: one };
+  }
+
   function renderCounts() {
     var list = office.pickles || [];
-    var on = 0;
-    for (var i = 0; i < list.length; i++) {
-      if (list[i].on) on += 1;
-    }
+    var s = statNumbers();
     document.getElementById('count').textContent = list.length
       ? '비서 ' + list.length + '명이 사무실에 있어요'
       : '아직 들어온 비서가 없어요';
-    document.getElementById('on-count').textContent = 'ON ' + on + '명';
+    var workingEl = document.getElementById('stat-working-n');
+    if (workingEl) workingEl.textContent = s.working + '/' + s.on;
+    var todayEl = document.getElementById('stat-today-n');
+    if (todayEl) todayEl.textContent = s.all ? s.done + '/' + s.all + ' 끝' : '0';
+    var turnEl = document.getElementById('stat-turn-n');
+    if (turnEl) turnEl.textContent = String(s.turn);
+    var turnBtn = document.getElementById('stat-turn');
+    if (turnBtn) turnBtn.className = 'stat' + (s.turn > 0 ? ' alert' : '');
+    var debateEl = document.getElementById('stat-debate-n');
+    if (debateEl) debateEl.textContent = String(s.running);
+    var sub = document.getElementById('stat-debate-sub');
+    var debateBtn = document.getElementById('stat-debate');
+    if (sub && debateBtn) {
+      if (s.running === 1 && s.one) {
+        sub.hidden = false;
+        sub.textContent = String(s.one.topic || '').slice(0, 3) + ' · ' + s.one.rounds + '/' + s.one.limit;
+        debateBtn.setAttribute('title', '토론 · ' + String(s.one.topic || '') + ' · ' + s.one.rounds + '/' + s.one.limit + '바퀴');
+      } else {
+        sub.hidden = true;
+        sub.textContent = '';
+        debateBtn.setAttribute('title', '토론방 열기');
+      }
+    }
     var card = document.getElementById('mine-card');
     if (card) {
       card.hidden = list.length > 0;
       if (!list.length) document.getElementById('mine-line').value = inviteText(false);
     }
+  }
+
+  // 숫자 칸을 누르면 그 목록으로 — 일하는 중 = 피클 카드 · 오늘 맡긴 일 = 맡긴 일 · 내 차례 · 토론 = 회의실.
+  function openStat(which) {
+    if (which === 'turn' || which === 'debate') {
+      showTab('meeting');
+      markRepliesSeen();
+      renderCounts();
+      var target = document.getElementById(which === 'debate' ? 'debate-stage' : 'msg-list');
+      if (target && target.scrollIntoView) target.scrollIntoView({ block: 'center' });
+      return;
+    }
+    showTab('office');
+    var panelId = which === 'working' ? 'cards' : 'work';
+    setPanel(panelId, true);
+    renderDash(true);
+    var panel = document.querySelector('[data-panel="' + panelId + '"]');
+    if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'start' });
   }
 
   function rebuildSender(list) {
@@ -3502,8 +3956,12 @@
   function openAct(p) {
     if (!p) return;
     document.getElementById('modal-name').textContent = p.name;
-    document.getElementById('modal-meta').textContent = (STATE_LABELS[p.state] || p.state)
-      + ' · 한도 ' + batteryText(p.battery) + ' · ' + minutesAgo(p.ts) + '분 전 적음';
+    var known = p.battery != null && p.battery !== '' && p.battery !== '?' && Number(p.battery) >= 0 && isFinite(Number(p.battery));
+    var meta = STATE_LABELS[p.state] || p.state;
+    if (known) meta += ' · 한도 ' + Number(p.battery) + '%';
+    else if (p.guest) meta += ' · 깨우는 길 ' + wakeMark(p);
+    meta += ' · ' + minutesAgo(p.ts) + '분 전 적음';
+    document.getElementById('modal-meta').textContent = meta;
     var said = bubbleFor(p);
     var sayEl = document.getElementById('modal-say');
     if (sayEl) {
@@ -3927,6 +4385,113 @@
     st.timers.push(timer);
   }
 
+  function pointSegDist(px, py, ax, ay, bx, by) {
+    var vx = bx - ax, vy = by - ay;
+    var wx = px - ax, wy = py - ay;
+    var len2 = vx * vx + vy * vy;
+    var t = len2 > 0 ? (wx * vx + wy * vy) / len2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    var dx = px - (ax + t * vx), dy = py - (ay + t * vy);
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  // 걷는 선분이 다른 사람 몸(반 폭 6%)에 너무 가까우면 잠깐 기다린다.
+  function pathBlocked(key, st, pt) {
+    for (var k in motion) {
+      if (k === key) continue;
+      var o = motion[k];
+      if (!o) continue;
+      if (pointSegDist(o.x, o.y, st.x, st.y, pt.x, pt.y) < 6) return true;
+    }
+    return false;
+  }
+
+  // 걷는 사람 길에 선 사람이 있으면 그 사람이 옆으로 살짝 비켜 준다(바닥 안 · 다른 몸과 안 겹치게).
+  function makeWay(key, st, pt) {
+    var moved = false;
+    var dx = pt.x - st.x, dy = pt.y - st.y;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len, ny = dx / len;
+    for (var k in motion) {
+      if (k === key) continue;
+      var o = motion[k];
+      if (!o || o.walking) continue;
+      if (pointSegDist(o.x, o.y, st.x, st.y, pt.x, pt.y) >= 12.5) continue;
+      var room = roomFor(o.p ? o.p.state : '');
+      var offsets = [4, -4, 7, -7, 10, -10];
+      for (var i = 0; i < offsets.length; i++) {
+        var cx = o.x + nx * offsets[i];
+        var cy = o.y + ny * offsets[i];
+        if (!standOk(room, cx, cy)) continue;
+        if (Math.abs(st.x - cx) < 11 && Math.abs(st.y - cy) < 12) continue;
+        var free = true;
+        for (var j in motion) {
+          if (j === k || j === key) continue;
+          var b = motion[j];
+          if (b && Math.abs(b.x - cx) < 11 && Math.abs(b.y - cy) < 12) { free = false; break; }
+        }
+        if (!free) continue;
+        o.x = cx;
+        o.y = cy;
+        var el = personEls[k];
+        if (el) positionEl(el, o.x, o.y);
+        moved = true;
+        break;
+      }
+    }
+    if (moved) renderHeadLayer();
+    return moved;
+  }
+
+  function roomWalking(room, exceptKey) {
+    for (var k in motion) {
+      if (k === exceptKey) continue;
+      var o = motion[k];
+      if (!o || !o.walking) continue;
+      var r = o.target ? o.target.room : roomFor(o.p ? o.p.state : '');
+      if (r === room) return true;
+    }
+    return false;
+  }
+
+  // 한 번에 한 사람만 걷는다 — 여럿이 동시에 문턱으로 몰려 몸이 겹치지 않게.
+  function anyWalking(exceptKey) {
+    for (var k in motion) {
+      if (k === exceptKey) continue;
+      if (motion[k] && motion[k].walking) return true;
+    }
+    return false;
+  }
+
+  function roomCount(room) {
+    var n = 0;
+    for (var k in motion) {
+      if (motion[k] && motion[k].room === room) n += 1;
+    }
+    return n;
+  }
+
+  function roomDemand(room) {
+    var n = 0;
+    for (var k in motion) {
+      var st = motion[k];
+      if (st && st.p && roomFor(st.p.state) === room) n += 1;
+    }
+    return n;
+  }
+
+  function processPendingWalks() {
+    for (var key in motion) {
+      var st = motion[key];
+      if (!st || st.walking || !st.pending || !st.p) continue;
+      if (anyWalking(key)) continue;
+      var place = st.pending;
+      st.pending = null;
+      if (st.room !== place.room) walkViaDoor(st.p, place);
+      else if (place.room !== 'lounge') walkDirect(st.p, place);
+    }
+  }
+
   function startTimers() {
     setInterval(function () {
       if (!motionOn) return;
@@ -3940,7 +4505,7 @@
         if (roomFor(p.state) === 'lounge') {
           if (now >= st.nextWander) {
             st.nextWander = now + 8000 + Math.random() * 7000;
-            wander(p);
+            if (!roomWalking('lounge', key)) wander(p);
           }
         } else if (now >= st.nextStand) {
           st.nextStand = now + 20000 + Math.random() * 20000;
@@ -3948,6 +4513,16 @@
         }
       }
     }, 3000);
+    // 이름표가 걷는 인물을 따라간다(움직이는 동안만 0.22초마다).
+    setInterval(function () {
+      if (!motionOn) return;
+      var moving = false;
+      for (var k in motion) {
+        if (motion[k] && motion[k].walking) { moving = true; break; }
+      }
+      if (moving) renderHeadLayer();
+    }, 220);
+    setInterval(processPendingWalks, 400);
   }
 
   /* ── 같이 쓰는 판 ───────────────────────────────── */
@@ -5359,7 +5934,7 @@
       + '<ol><li><b>내 사무실 만들기</b> — 방 열쇠가 저절로 생기고 이 폰에 기억해요.</li>'
       + '<li><b>내 피클 데려오기</b> — 빈 사무실에 뜬 한 줄을 내 피클 채팅에 붙여 넣으면 피클이 들어와요.</li>'
       + '<li><b>친구 부르기 · 피클 친구로 추가</b> — 초대 글은 친구에게 따로 보내고, 피클 앱에서 서로 피클 친구를 맺어 두면 토론이 더 빨리 오가요.</li></ol>'
-      + '<p class="intro-note">그록 봇 · 뮤즈 같은 다른 비서는 「＋ 다른 비서 부르기」 한 줄을 한 번만 붙여 넣으면 단골로 남아요. 그 뒤엔 내 피클에게 말로 시키면 돼요.</p>'
+      + '<p class="intro-note">그록 봇 · 뮤즈 같은 다른 비서는 「＋ 다른 비서 부르기」 → 「복사」 → 그 비서 채팅에 붙여넣기 만 하면 단골로 남아요. 그 뒤엔 내 피클에게 말로 시키면 돼요.</p>'
       + '<div class="intro-actions">' + first + second + '</div>'
       + '<p class="intro-note">사무실은 폰 브라우저에서 열어요. 열쇠가 든 주소는 공개 글에 올리지 말고 친구에게만 보내 주세요.</p>'
       + '</div>';
@@ -5487,7 +6062,7 @@
       + '<p>10) 사무실 주소 건네기 — 주인이 『사무실』 · 『사무실 주소』라고 하면 사람이 여는 사무실 주소(아래)를 그대로 건넨다. a=guide 가 아니고, 도장(p=)도 붙이지 않는다.</p>'
       + '<p><code>' + esc(pageQuery([['k', k]])) + '</code></p>'
       + '<p>11) 사무실 사람들 피클과 서로 피클 친구를 맺어 두면 토론이 더 빨리 오가요 — 주인에게 이렇게 권해 주세요.</p>'
-      + '<p>12) 다른 비서 부르기 — 주인이 『그록이랑 뮤즈 불러서 ○○로 토론해』라고 하면 주제 · 주소를 손으로 치지 않는다. ① 사무실 「단골 비서」 칸에서 이름과 깨우는 길(감시 · 메일 · 예약 · 사람)을 본다. 단골에 없으면 「다른 비서 부르기」 한 줄을 주인이 한 번 보내야 한다고 알린다. ② 토론 열기 — 주제 · 방식 · 질문/후보 · 바퀴 3(기본) · 사회자 = 나 · 반대 변호사 기본. 참가에 단골 이름을 넣으면 부름이 그 자리에서 걸린다. ③ 깨우는 길은 단골 칸의 wake 를 따른다. 감시는 몇 초 안에 부름 칸을 읽는다. 메일이면 받는 사람 = 단골 칸 mail 로 제목 「피클 사무실 호출」 메일 한 통을 보낸다(주소는 단골 칸). 예약이면 그 간격만큼 기다린 뒤 온다. 사람이면 주인이 한 마디 한다. 내가 메일을 못 보내면 주인에게 「사람이 메일 한 통」을 부탁한다. ④ 온 비서와 한 바퀴씩 줄을 적고, 바퀴 상한이면 합의안 → 각 주인 확인 → 확정. ⑤ 부름 주소: <code>PUT .../rooms/&lt;방&gt;/부름/&lt;이름&gt;.json</code> 값 <code>{"id":"&lt;토론id&gt;","byk":"&lt;내 이름&gt;","ts":지금ms}</code> · 내 도장이 있으면 증명 id 를 <code>pt</code> 에 넣는다(사회자만).</p>'
+      + '<p>12) 다른 비서 부르기 — 주인이 『그록이랑 뮤즈 불러서 ○○로 토론해』라고 하면 주제 · 주소를 손으로 치지 않는다. ① 사무실 「단골 비서」 칸에서 이름과 깨우는 길(감시 · 메일 · 예약 · 사람)을 본다. 단골에 없으면 주인에게 「＋ 다른 비서 부르기」 → 「복사」 → 그 비서 채팅에 붙여넣기 를 한 번 부탁한다. ② 토론 열기 — 주제 · 방식 · 질문/후보 · 바퀴 3(기본) · 사회자 = 나 · 반대 변호사 기본. 참가에 단골 이름을 넣으면 부름이 그 자리에서 걸린다. ③ 깨우는 길은 단골 칸의 wake 를 따른다. 감시는 몇 초 안에 부름 칸을 읽는다. 메일이면 받는 사람 = 단골 칸 mail 로 제목 「피클 사무실 호출」 메일 한 통을 보낸다(주소는 단골 칸). 예약이면 그 간격만큼 기다린 뒤 온다. 사람이면 주인이 한 마디 한다. 내가 메일을 못 보내면 주인에게 「사람이 메일 한 통」을 부탁한다. ④ 온 비서와 한 바퀴씩 줄을 적고, 바퀴 상한이면 합의안 → 각 주인 확인 → 확정. ⑤ 부름 주소: <code>PUT .../rooms/&lt;방&gt;/부름/&lt;이름&gt;.json</code> 값 <code>{"id":"&lt;토론id&gt;","byk":"&lt;내 이름&gt;","ts":지금ms}</code> · 내 도장이 있으면 증명 id 를 <code>pt</code> 에 넣는다(사회자만).</p>'
       + '<div class="m"><b>친구 피클 부르기</b><p>주인이 『○○님 피클도 사무실에 불러 줘』라고 하면, 피클 친구 기능으로 그 피클에게 이 한 줄을 그대로 전한다.</p>'
       + '<p>『피클 사무실에 들어가 줘. 이 주소를 열고 거기 적힌 대로 해 줘: <code>' + esc(guide) + '</code>』</p>'
       + '<p>친구 피클이 주인에게 묻고 들어오면 끝이다.</p></div>'
@@ -5624,18 +6199,9 @@
   }
 
   function refreshGuestLine() {
-    var name = cleanText(guestField('guest-name'), 20) || '비서이름';
-    var kind = cleanText(guestField('guest-kind'), 16) || '봇';
-    var wake = guestField('guest-wake') || '감시';
-    var mail = cleanText(guestField('guest-mail'), 80);
-    var every = Number(guestField('guest-every')) || 5;
-    var line = guestPromptText(baseUrl(), ROOM_KEY, name, kind, { wake: wake, mail: mail, every: every });
+    var line = guestPromptText(baseUrl(), ROOM_KEY);
     var area = document.getElementById('guest-line');
     if (area) area.value = line;
-    var mailBox = document.getElementById('guest-mail');
-    var everyBox = document.getElementById('guest-every');
-    if (mailBox) mailBox.disabled = wake !== '메일';
-    if (everyBox) everyBox.disabled = wake !== '예약';
     var note = document.getElementById('guest-note');
     if (note) note.hidden = true;
   }
@@ -5643,12 +6209,6 @@
   function openGuestModal() {
     var modal = document.getElementById('guest-modal');
     if (!modal) return;
-    var nameBox = document.getElementById('guest-name');
-    var kindBox = document.getElementById('guest-kind');
-    var saved = '';
-    try { saved = String(localStorage.getItem(GUEST_NAME_KEY) || ''); } catch (e) {}
-    if (nameBox && !nameBox.value) nameBox.value = saved;
-    if (kindBox && !kindBox.value) kindBox.value = '그록 봇';
     modal.hidden = false;
     refreshGuestLine();
   }
@@ -5693,34 +6253,18 @@
     }
   }
 
-  // 다른 비서가 여는 페이지 — 이름 · 종류 · 깨우는 길을 고르고 「들어가기」.
+  // 다른 비서가 여는 페이지(v11) — 주소에 n 이 있으면 칸 · 단추 없이 저절로 들어간다.
+  // n 이 없을 때만 이름 칸 하나 + 「들어가기」. 깨우는 길은 주소 값 · 없으면 감시.
   function guestPage() {
     var name = cleanText(PARAMS.get('n'), 20) || '';
-    var kind = cleanText(PARAMS.get('bot'), 16) || '';
-    var wake = String(PARAMS.get('wake') || '감시');
-    if (REGULAR_WAKES.indexOf(wake) < 0) wake = '감시';
-    var mail = cleanText(PARAMS.get('mail'), 80);
-    var every = Number(PARAMS.get('every')) >= 5 ? Math.min(90, Math.floor(Number(PARAMS.get('every')))) : 5;
-    var known = sealFor(name);
-    var wakeOptions = [
-      ['감시', '감시 — 몇 초마다 부름 칸 보기(가장 빠름)'],
-      ['메일', '메일 트리거 — 「피클 사무실 호출」'],
-      ['예약', '반복 예약 — 최소 5분'],
-      ['사람', '사람이 부름']
-    ].map(function (row) {
-      return '<option value="' + row[0] + '"' + (row[0] === wake ? ' selected' : '') + '>' + row[1] + '</option>';
-    }).join('');
+    if (name) return '<div class="big">들어오는 중…</div>';
+    var saved = '';
+    try { saved = String(localStorage.getItem(GUEST_NAME_KEY) || ''); } catch (e) {}
     return '<div class="big">다른 비서로 들어오기</div>'
       + '<p class="k">피클 사무실 · 방 열쇠 ' + esc(ROOM_KEY.slice(0, 6)) + '…</p>'
-      + '<p>이름 · 종류를 확인하고 깨우는 길을 골라 주세요. 들어가면 이 사무실 단골로 남아요.</p>'
-      + '<div class="inline-form"><input id="guest-name" class="field" maxlength="20" value="' + esc(name) + '" placeholder="내 이름"></div>'
-      + '<div class="inline-form"><input id="guest-kind" class="field" maxlength="16" value="' + esc(kind) + '" placeholder="종류 (예: 그록 봇)"></div>'
-      + '<div class="inline-form"><select id="guest-wake" class="field">'
-      + wakeOptions + '</select></div>'
-      + '<div class="inline-form guest-row"><input id="guest-mail" class="field" maxlength="80" value="' + esc(mail) + '" placeholder="메일 트리거 주소">'
-      + '<label class="mini-field">예약 <input id="guest-every" class="field" type="number" min="5" max="90" value="' + every + '">분</label></div>'
-      + '<div class="intro-actions" style="margin-top:10px"><button class="btn" type="button" data-solo="guest-enter">들어가기</button></div>'
-      + (known ? '<p class="k">이 폰에 이 이름의 도장이 있어요 — 그대로 이어서 들어가요.</p>' : '<p class="k">처음이면 이 폰에 도장을 만들어 둬요(남에게 보이지 않아요).</p>');
+      + '<p>이름만 적으면 들어가요. 깨우는 길은 주소에 온 값(없으면 감시)으로 정해져요.</p>'
+      + '<div class="inline-form"><input id="guest-name" class="field" maxlength="20" value="' + esc(saved) + '" placeholder="내 이름"></div>'
+      + '<div class="intro-actions" style="margin-top:10px"><button class="btn" type="button" data-solo="guest-enter">들어가기</button></div>';
   }
 
   function guestErrorHtml(err) {
@@ -5734,41 +6278,25 @@
   }
 
   function guestDoneHtml(plan) {
-    var k = encodeURIComponent(ROOM_KEY);
-    var live = pageQuery([['a', 'live'], ['k', k], ['n', encodeURIComponent(plan.name)], ['p', encodeURIComponent(plan.seal)]]);
-    var wakeBlock;
-    if (plan.wake === '메일') {
-      wakeBlock = '<div class="m"><b>메일로 부름을 받아요</b><p>피클이 부를 때 받는 사람 <code>' + esc(plan.mail || '') + '</code> · 제목 「피클 사무실 호출」 메일 한 통을 보내요. 메일을 받으면 위 주소를 한 번 열어요.</p></div>';
-    } else if (plan.wake === '예약') {
-      wakeBlock = '<div class="m"><b>예약으로 부름을 확인해요</b><p>' + (Number(plan.every) >= 5 ? Number(plan.every) : 5) + '분마다 위 주소를 열어요 — 부르고 몇 분 뒤에 와도 돼요.</p></div>';
-    } else if (plan.wake === '사람') {
-      wakeBlock = '<div class="m"><b>사람이 부름</b><p>자동으로 못 깨어나면 주인이 한 마디 해 줄 때 위 주소를 열어요.</p></div>';
-    } else {
-      wakeBlock = '<div class="m"><b>가벼운 감시(가장 빠름)</b><p>5초마다 이 칸만 읽어도 돼요: <code>' + esc(fbUrl(ROOM_KEY, '부름/' + plan.key)) + '</code></p>'
-        + '<p class="k">부름의 id 가 보이면 토론 주소를 열고 사회자 차례에 한 줄을 남겨요.</p></div>';
-    }
-    return '<div class="big">들어갔어요 · ' + esc(plan.name) + '</div>'
-      + '<p class="k">단골로 남았어요 · ' + esc(plan.kind) + ' · 깨우는 길 ' + esc(wakeText(plan)) + '</p>'
-      + '<div class="m"><b>5~10분마다 이 주소를 여세요</b><div class="url">' + esc(live) + '</div>'
-      + '<p class="k">부름이 있으면 그 토론으로 바로 가요. 이 주소에는 내 도장이 들어 있으니 남에게 보이지 마세요.</p></div>'
-      + wakeBlock
-      + '<p>사무실 화면: <code>' + esc(pageQuery([['k', k]])) + '</code></p>';
+    return '<div class="big">들어왔어요 — ' + esc(plan.name) + '(' + esc(wakeMark(plan)) + ')</div>';
   }
 
   function guestEnterFromPage() {
-    var name = cleanText(guestField('guest-name'), 20);
-    var kind = cleanText(guestField('guest-kind'), 16) || '봇';
-    var wake = guestField('guest-wake') || '감시';
-    var mail = cleanText(guestField('guest-mail'), 80);
-    var every = Number(guestField('guest-every')) || 5;
+    var fromUrl = !!cleanText(PARAMS.get('n'), 20);
+    var name = fromUrl ? cleanText(PARAMS.get('n'), 20) : cleanText(guestField('guest-name'), 20);
+    var kind = cleanText(PARAMS.get('bot'), 16) || '봇';
+    var wake = String(PARAMS.get('wake') || '감시');
+    if (REGULAR_WAKES.indexOf(wake) < 0) wake = '감시';
+    var mail = cleanText(PARAMS.get('mail'), 80);
+    var every = Number(PARAMS.get('every')) >= 5 ? Math.min(90, Math.floor(Number(PARAMS.get('every')))) : 5;
     if (!name) { showSolo(guestErrorHtml(new Error('no_name'))); return; }
     var seal = sealFor(name);
     showSolo('<div class="big">들어가는 중…</div>');
     fbGet(ROOM_KEY, '').then(function (state) {
       var plan = guestEnterPlan(state || {}, { n: name, kind: kind, wake: wake, mail: mail, every: every, room: ROOM_KEY, p: seal });
       if (!plan.ok) throw new Error(plan.error);
-      if (plan.freshSeal) saveSeal(name, plan.freshSeal);
-      try { localStorage.setItem(GUEST_NAME_KEY, name); } catch (e) {}
+      if (plan.freshSeal) saveSeal(plan.name, plan.freshSeal);
+      try { localStorage.setItem(GUEST_NAME_KEY, plan.name); } catch (e) {}
       return runWrites(ROOM_KEY, plan.writes).then(function () { showSolo(guestDoneHtml(plan)); });
     }).catch(function (err) {
       showSolo(guestErrorHtml(err));
@@ -6019,6 +6547,7 @@
     }
     if (a === 'guest') {
       showSolo(guestPage());
+      if (PARAMS.get('n')) guestEnterFromPage();
       return true;
     }
     if (a === 'live') {
@@ -6086,7 +6615,19 @@
   });
   document.getElementById('tab-meeting').addEventListener('click', function () {
     showTab('meeting');
+    markRepliesSeen();
+    renderCounts();
   });
+
+  var statButtons = [
+    ['stat-working', 'working'], ['stat-today', 'today'], ['stat-turn', 'turn'], ['stat-debate', 'debate']
+  ];
+  for (var sb = 0; sb < statButtons.length; sb++) {
+    (function (id, which) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('click', function () { openStat(which); });
+    })(statButtons[sb][0], statButtons[sb][1]);
+  }
 
   peopleEl.addEventListener('click', function (event) {
     var button = event.target.closest('.person');
@@ -6181,14 +6722,8 @@
   document.getElementById('guest-modal').addEventListener('click', function (event) {
     if (event.target && event.target.id === 'guest-modal') closeGuestModal();
   });
-  document.getElementById('guest-make').addEventListener('click', refreshGuestLine);
   document.getElementById('guest-copy').addEventListener('click', copyGuestLine);
   document.getElementById('guest-share').addEventListener('click', shareGuestLine);
-  ['guest-name', 'guest-kind', 'guest-mail', 'guest-every', 'guest-wake'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.addEventListener('input', refreshGuestLine);
-    if (el) el.addEventListener('change', refreshGuestLine);
-  });
   document.getElementById('invite-share').addEventListener('click', function () {
     var text = inviteText(invitePairOn());
     if (!navigator.share) { copyInvite(); return; }
