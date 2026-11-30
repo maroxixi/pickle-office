@@ -103,18 +103,78 @@
             ".validate": "newData.val() == null || (newData.hasChildren(['ts']) && newData.child('ts').isNumber() && (!newData.child('name').exists() || (newData.child('name').isString() && newData.child('name').val().length <= 20)) && (!newData.child('state').exists() || (newData.child('state').isString() && newData.child('state').val().length <= 8)) && (!newData.child('task').exists() || (newData.child('task').isString() && newData.child('task').val().length <= 40)))"
           }
         },
-        "칠판": {
+        "꾸밈": {
           ".write": "$room.length >= 20",
+          ".validate": "newData.val() == null || ((!newData.child('by').exists() || (newData.child('by').isString() && newData.child('by').val().length <= 20)) && (!newData.child('ts').exists() || newData.child('ts').isNumber()))",
+          "순서": {
+            "$id": {
+              ".validate": "newData.val() == null || (newData.isNumber() && ($id == 'notice' || $id == 'cards' || $id == 'regulars' || $id == 'cal' || $id == 'work' || $id == 'debate' || $id == 'todo' || $id == 'poll' || $id == 'sticker' || $id == 'today' || $id == 'duty'))"
+            }
+          },
+          "숨김": {
+            "$id": {
+              ".validate": "newData.val() == null || (newData.val() == true && ($id == 'notice' || $id == 'cards' || $id == 'regulars' || $id == 'cal' || $id == 'work' || $id == 'debate' || $id == 'todo' || $id == 'poll' || $id == 'sticker' || $id == 'today' || $id == 'duty'))"
+            }
+          },
+          "이름": {
+            "$id": {
+              ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 20 && ($id == 'notice' || $id == 'cards' || $id == 'regulars' || $id == 'cal' || $id == 'work' || $id == 'debate' || $id == 'todo' || $id == 'poll' || $id == 'sticker' || $id == 'today' || $id == 'duty'))"
+            }
+          },
+          "얼굴": {
+            "$name": {
+              ".validate": "newData.val() == null || ($name.length <= 20 && newData.isNumber() && newData.val() >= 0 && newData.val() <= 31)"
+            }
+          },
+          "대시보드": {
+            ".validate": "newData.val() == null || (newData.hasChildren(['ts']) && newData.child('ts').isNumber() && (newData.hasChildren(['html']) || newData.hasChildren(['견본'])) && (!newData.child('html').exists() || (newData.child('html').isString() && newData.child('html').val().length <= 65536)) && (!newData.child('견본').exists() || ((newData.child('견본').isString() && newData.child('견본').val().length <= 40) || newData.child('견본').isNumber())) && (!newData.child('제목').exists() || (newData.child('제목').isString() && newData.child('제목').val().length <= 40)))",
+            "html": {
+              ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 65536)"
+            },
+            "견본": {
+              ".validate": "newData.val() == null || ((newData.isString() && newData.val().length <= 40) || newData.isNumber())"
+            },
+            "제목": {
+              ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 40)"
+            },
+            "ts": {
+              ".validate": "newData.val() == null || newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "by": {
+            ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 20)"
+          },
+          "ts": {
+            ".validate": "newData.val() == null || newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "칠판": {
+          ".write": "$room.length >= 20 && newData.child('by').isString() && newData.child('by').val().length > 0 && !root.child('도장').child($room).child(newData.child('by').val()).exists()",
           "$id": {
-            ".write": "$room.length >= 20",
+            ".write": "$room.length >= 20 && newData.child('by').isString() && newData.child('by').val().length > 0 && !root.child('도장').child($room).child(newData.child('by').val()).exists()",
             ".validate": "newData.val() == null || (newData.hasChildren(['kind','ts']) && newData.child('ts').isNumber() && (!newData.child('s').exists() || (newData.child('s').isString() && newData.child('s').val().length <= 120)) && (!newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 60)) && (!newData.child('n').exists() || (newData.child('n').isString() && newData.child('n').val().length <= 20)) && (!newData.child('by').exists() || (newData.child('by').isString() && newData.child('by').val().length <= 20)))"
           }
         },
         "공지": {
           ".write": "$room.length >= 20",
-          "$id": {
-            ".write": "$room.length >= 20",
-            ".validate": "newData.val() == null || (newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && (!newData.child('by').exists() || (newData.child('by').isString() && newData.child('by').val().length <= 20)))"
+          ".validate": "newData.val() == null || (newData.hasChildren(['text']) && newData.child('text').isString() && newData.child('text').val().length <= 200 && newData.child('by').isString() && newData.child('by').val().length <= 20 && newData.child('ts').isNumber())",
+          "text": {
+            ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 200)"
+          },
+          "by": {
+            ".validate": "newData.val() == null || (newData.isString() && newData.val().length <= 20)"
+          },
+          "ts": {
+            ".validate": "newData.val() == null || newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
           }
         },
         "목록": {
