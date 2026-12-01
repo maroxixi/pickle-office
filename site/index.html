@@ -4416,7 +4416,7 @@
     if (sub && debateBtn) {
       if (s.running === 1 && s.one) {
         sub.hidden = false;
-        sub.textContent = String(s.one.topic || '').slice(0, 3) + ' · ' + s.one.rounds + '/' + s.one.limit;
+        sub.textContent = s.one.rounds + '/' + s.one.limit + ' 바퀴';
         debateBtn.setAttribute('title', '토론 · ' + String(s.one.topic || '') + ' · ' + s.one.rounds + '/' + s.one.limit + '바퀴');
       } else {
         sub.hidden = true;
