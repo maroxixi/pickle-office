@@ -3321,7 +3321,6 @@
     var n = Number(value);
     if (value != null && value !== '' && value !== '?' && n >= 0 && isFinite(n)) return n + '%';
     var last = agoText(p ? p.ts : 0, now || Date.now());
-    if (p && p.guest) return wakeMark(p) + (last ? ' · ' + last : '');
     return last || '들른 때 모름';
   }
 
@@ -4673,7 +4672,6 @@
     var known = p.battery != null && p.battery !== '' && p.battery !== '?' && Number(p.battery) >= 0 && isFinite(Number(p.battery));
     var meta = STATE_LABELS[p.state] || p.state;
     if (known) meta += ' · 한도 ' + Number(p.battery) + '%';
-    else if (p.guest) meta += ' · 부르는 방법 ' + wakeMark(p);
     meta += ' · ' + minutesAgo(p.ts) + '분 전 적음';
     document.getElementById('modal-meta').textContent = meta;
     var said = bubbleFor(p);
@@ -5443,8 +5441,7 @@
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       html += '<div class="rowline"><b>' + esc(r.name) + '</b> · ' + esc(r.kind)
-        + ' <span class="wchip">부르는 방법 ' + esc(wakeText(r)) + '</span>'
-        + '<span class="rl-meta">' + (r.ts ? minutesAgo(r.ts) + '분 전' : '아직') + '</span>'
+        + ' · <span class="rl-meta">' + (r.ts ? minutesAgo(r.ts) + '분 전' : '아직') + '</span> '
         + '<button class="btn ghost" type="button" data-act="regular-remove" data-name="' + esc(r.name) + '">빼기</button></div>';
     }
     return html;
@@ -5990,13 +5987,9 @@
   function debateFormHtml() {
     var list = office.pickles || [];
     var people = '';
-    var regMap = {};
-    var regList = office.regulars || [];
-    for (var rr = 0; rr < regList.length; rr++) regMap[regList[rr].name] = regList[rr];
     for (var i = 0; i < list.length; i++) {
-      var reg = regMap[list[i].name];
       people += '<label class="chat-who"><input type="checkbox" class="debate-person" value="' + encodeURIComponent(list[i].name) + '" checked> ' + esc(list[i].name)
-        + (reg ? ' <span class="wchip">부르는 방법 ' + esc(wakeText(reg)) + '</span>' : '') + '</label>';
+        + '</label>';
     }
     var chairs = '<option value="">여는 사람 피클</option>';
     for (var c = 0; c < list.length; c++) {
@@ -6019,7 +6012,7 @@
       + '<label class="small-note">반대 변호사 <select id="debate-oppose" class="field" style="max-width:150px;"><option value="없음">없음</option><option value="사회자">사회자 겸함</option><option value="참가자">참가자 하나</option><option value="돌아가며">돌아가며</option></select></label>'
       + '<label class="small-note">그 참가자 <select id="debate-oppose-who" class="field" style="max-width:140px;">' + whos + '</select></label></div>'
       + '<div class="chat-people">' + people + '</div>'
-      + '<p class="small-note">단골 비서(그록 봇 · 뮤즈)를 고르면 토론을 여는 순간 그 비서를 불러요 — 부르는 방법에 따라 몇 초에서 몇 분 뒤에 와요.</p>'
+      + '<p class="small-note">단골 비서(그록 봇 · 뮤즈)를 고르면 토론을 여는 순간 그 비서를 불러요 — 불리면 알아서 와요.</p>'
       + '<div class="inline-form"><button class="btn ghost" type="button" data-act="debate-sample" data-sample="약속">견본 · 약속 잡기</button>'
       + '<button class="btn ghost" type="button" data-act="debate-sample" data-sample="세컨드브레인">견본 · 세컨드 브레인</button>'
       + '<button class="btn" type="button" data-act="debate-open">토론 열기</button></div>';
@@ -7019,7 +7012,7 @@
     try { saved = String(localStorage.getItem(GUEST_NAME_KEY) || ''); } catch (e) {}
     return '<div class="big">다른 비서로 들어오기</div>'
       + '<p class="k">피클 사무실 · 방 열쇠 ' + esc(ROOM_KEY.slice(0, 6)) + '…</p>'
-      + '<p>이름만 적으면 들어가요. 부르는 방법은 주소에 적힌 값으로 정해지고, 없으면 「감시」로 해요.</p>'
+      + '<p>이름만 적으면 들어가요.</p>'
       + '<div class="inline-form"><input id="guest-name" class="field" maxlength="20" value="' + esc(saved) + '" placeholder="내 이름"></div>'
       + '<div class="intro-actions" style="margin-top:10px"><button class="btn" type="button" data-solo="guest-enter">들어가기</button></div>';
   }
