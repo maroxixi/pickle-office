@@ -326,7 +326,7 @@
   .solo .card { max-width: 460px; width: 100%; background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 16px; box-shadow: 0 6px 18px rgba(90, 64, 40, .08); font-size: 16px; line-height: 1.6; }
   .solo .big { font-size: 18px; font-weight: 800; }
   .solo .k { font-size: 15px; color: var(--muted); }
-  .solo .m { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; }
+  .solo .m { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 15px; word-break: break-word; }
   .solo .hint { font-size: 15px; color: #7a6450; margin-top: 4px; }
   .solo .url { font-size: 15px; color: var(--muted); margin-top: 4px; word-break: break-all; }
   .solo code { font-family: ui-monospace, Menlo, monospace; font-size: 15px; background: #f0e8db; border-radius: 6px; padding: 2px 5px; word-break: break-all; }
@@ -786,10 +786,47 @@
 
   // 데이터베이스는 주소의 %XX 를 풀어서 저장하므로, 열쇠는 「저장되는 꼴」 그대로 쓴다 —
   // 이름은 그대로 두고 데이터베이스 금지 글자(. # $ [ ] /)와 % 만 %XX 로 바꾼다. 주소에 넣을 때는 fbUrl 이 칸마다 인코딩한다.
+  // 이 표 하나가 쓰는 쪽(safeKey)과 5분 확인 대본(fastVisitRuleText)의 유일한 기준이다 — 두 쪽이 갈라져 헛깨우던 것을 막는다.
+  var KEY_ESCAPES = [['%', '%25'], ['.', '%2E'], ['#', '%23'], ['$', '%24'], ['[', '%5B'], [']', '%5D'], ['/', '%2F']];
+
   function safeKey(name) {
-    return String(name == null ? '' : name).replace(/[.#$\[\]\/%]/g, function (ch) {
-      return '%' + ch.charCodeAt(0).toString(16).toUpperCase();
-    });
+    var out = String(name == null ? '' : name);
+    for (var i = 0; i < KEY_ESCAPES.length; i++) {
+      out = out.split(KEY_ESCAPES[i][0]).join(KEY_ESCAPES[i][1]);
+    }
+    return out;
+  }
+
+  // 건넴 열쇠(safeKey)를 되돌린 꼴 — 새 토론 줄은 from 에 열쇠를 그대로 적고, 보여 줄 때 이 함수로 이름을 되살린다.
+  function nameOfKey(key) {
+    var out = String(key == null ? '' : key);
+    for (var i = KEY_ESCAPES.length - 1; i >= 0; i--) {
+      out = out.split(KEY_ESCAPES[i][1]).join(KEY_ESCAPES[i][0]);
+    }
+    return out;
+  }
+
+  // 토론 줄의 보이는 이름 — 새 줄은 from == k(건넴 열쇠)라 참가 명부나 열쇠를 되돌려 찾고, 옛 줄은 from 이 곧 이름이다.
+  function debateLineName(debate, row) {
+    var key = String((row && row.k) || '');
+    var from = String((row && row.from) || '');
+    if (!key || from !== key) return from;
+    var people = debatePeople(debate);
+    for (var i = 0; i < people.length; i++) {
+      if (people[i].key === key) return people[i].name;
+    }
+    return nameOfKey(key);
+  }
+
+  // 5분 확인 대본에 그대로 적는 기준 — safeKey · msgForMe 와 같은 자리에서 문장을 만든다(안내와 code 가 갈라지지 않게).
+  function fastVisitRuleText(name) {
+    var me = name || '나';
+    var keyLine = name ? ' 「' + name + '」 의 건넴 열쇠는 「' + safeKey(name) + '」 이다.' : '';
+    return '받는 이: to 가 비어 있거나 all 이거나 ' + me + ' 인 말이고 delivered 에 내 열쇠가 없는 말이면 새 소식이다. '
+      + '내가 보낸 말은 빼되 스스로 맡긴 일(from · to 둘 다 ' + me + ' · kind 일)은 센다 — 30분 들르기와 같은 기준이다. '
+      + '건넴 열쇠: 이름에서 % 를 먼저 %25 로, 그다음 . # $ [ ] / 를 %2E %23 %24 %5B %5D %2F 로 바꾼다. 공백 · 한글 · 그 밖의 글자는 그대로 둔다. '
+      + '그래서 「점.있는 피클」 → 「' + safeKey('점.있는 피클') + '」.' + keyLine
+      + ' 말 목록 JSON 안에서 이 열쇠로 찾는다(주소에 이름을 넣지 않으니 % 를 한 번 더 바꾸지 않는다).';
   }
 
   // 24자 비밀 — 방 열쇠 · 도장. 브라우저 난수(crypto)로만 만든다.
@@ -1876,7 +1913,8 @@
       + '쓴 증명마다 PUT ' + db + '/쓰임/' + room + '/<증명id>.json ← true. '
       + '⑤ 명령줄을 못 쓰면 브라우저 주소 하나만 열어 — ' + page + ' 에 &n=<네 이름>&bot=<종류>&wake=<고른 길>&mail=<메일 주소, 메일일 때>&every=<분, 예약일 때> 를 네가 채워. '
       + '⑥ 남은 한도(%)를 알면 들를 때 함께 적고, 모르면 적지 마(지어내지 마). '
-      + '⑦ 그다음 5~10분마다 ' + live + '&n=<네 이름>&p=<네 도장 비밀> 를 열어 부름을 확인해.';
+      + '⑦ 그다음 5~10분마다 ' + live + '&n=<네 이름>&p=<네 도장 비밀> 를 열어 부름을 확인해. '
+      + '⑧ 말 · 토론 줄 · 상태 바꾸기도 같은 도장 규칙이야 — 앱 주소 끝에 &p=<네 도장 비밀> 을 붙이면 앱이 증명을 대신 써. 직접 HTTP 로 쓰면 쓰기 직전에 PUT ' + db + '/증명/' + room + '/<말·줄 id>.json ← {"n":"<네 열쇠>","s":"<내 도장 비밀>","ts":<지금ms>} 를 쓰고, 같은 id 로 말/<id> 또는 토론/<토론id>/줄/<id> 에 쓴 뒤 PUT ' + db + '/쓰임/' + room + '/<같은 id>.json ← true.';
   }
 
   // 다른 비서가 처음 들어올 때 — 새 이름이면 스스로 도장을 만들고, 단골 칸까지 한 번에 남긴다.
@@ -1961,10 +1999,22 @@
     return { ok: true, name: name, key: key, writes: [{ op: 'del', path: '단골/' + key }] };
   }
 
+  // 받는 이 판정 — 5분 확인 대본과 30분 들르기(checkinPlan)가 같은 기준을 쓰는 한 곳.
+  // to 가 비어 있는 옛 말은 모두에게 한 말로 센다. 내가 보낸 말은 빼되 스스로 맡긴 일(from · to 둘 다 나 · kind 일)은 센다.
+  function msgForMe(m, name) {
+    var to = String(m.to == null ? '' : m.to);
+    var isAll = to === '' || to === 'all';
+    if (!isAll && to !== name) return false;
+    if (m.from === name && !(to === name && m.kind === '일')) return false;
+    return true;
+  }
+
   function checkinPlan(state, params) {
     var name = cleanText(params.n, 20) || '이름없는 피클';
     var stateName = normalizeState(params.s);
-    var task = cleanText(params.t, 40);
+    // 주소에 p= 없이 저장 도장으로 들를 때(bare)는 상태 · 배터리만 쓴다 — 하는 일 글과 기록 줄은 주소에 p= 가 있을 때만.
+    var bare = params.bare === true;
+    var task = bare ? '' : cleanText(params.t, 40);
     var battery = normalizeBattery(params.b);
     var seal = String(params.p || '');
     var room = String(params.room || '');
@@ -1972,6 +2022,7 @@
     var key = safeKey(name);
     var map = (state && state['피클']) || {};
     var old = map[key] || null;
+    if (bare && old) task = String(old.task || '');
     var freshSeal = '';
     if (!seal && !old && room) {
       // 새 이름 — 피클이 스스로 도장을 만든다. 규칙 자리 쓰기는 앱(방 열쇠를 아는 쪽)이 잇는다.
@@ -2005,7 +2056,7 @@
     if (pt) value.pt = pt;
     writes.push({ op: 'put', path: '피클/' + key, value: value });
     var every = old && old.wantEvery && old.wantEvery !== old.everyTold ? old.wantEvery : null;
-    if (!old || old.state !== stateName || old.task !== task) {
+    if (!bare && (!old || old.state !== stateName || old.task !== task)) {
       writes.push({ op: 'post', path: '기록', value: { ts: now, name: name, state: stateName, task: task } });
     }
     var msgs = messagesOf(state);
@@ -2013,8 +2064,7 @@
     var pairs = (state && state['짝']) || {};
     for (var i = 0; i < msgs.length; i++) {
       var m = msgs[i];
-      if (m.from === name && !(m.to === name && m.kind === '일')) continue;
-      if (m.to !== 'all' && m.to !== name) continue;
+      if (!msgForMe(m, name)) continue;
       // 글쓴이 · 받는 이 결속 — k/tk 가 from/to 와 맞지 않으면 꾸민 말이니 건네지 않는다.
       if (m.k && m.k !== safeKey(m.from)) continue;
       if (m.kind === '일' && m.to !== 'all' && m.tk && m.tk !== safeKey(name)) continue;
@@ -2611,7 +2661,7 @@
       var row = map[k];
       if (!row) continue;
       out.push({
-        id: k, from: String(row.from || ''), text: String(row.text || ''),
+        id: k, from: debateLineName(debate, row), text: String(row.text || ''),
         k: String(row.k || ''), wk: String(row.wk || ''), r: Number(row.r) || 0,
         pick: String(row.pick || ''), mv: row.mv === true || row.mv === 1,
         op: row.op === true || row.op === 1, own: row.own === true || row.own === 1,
@@ -2863,7 +2913,7 @@
       writes.push({
         op: 'put', path: '토론/' + id + '/줄/' + lid,
         value: {
-          from: speaker, k: sk, text: text, pick: String(item.pick || ''),
+          from: sk, k: sk, text: text, pick: String(item.pick || ''),
           mv: item.mv === false || item.mv === 0 ? 0 : 1,
           op: (item.op === true || item.op === 1 || autoOp || roleOp) ? 1 : 0,
           r: row, wk: key, ts: now + i
@@ -2931,7 +2981,7 @@
     writes.push({
       op: 'put', path: '토론/' + id + '/줄/' + lid,
       value: {
-        from: name, k: key, text: text, pick: String(params.pick || ''),
+        from: key, k: key, text: text, pick: String(params.pick || ''),
         mv: 0, op: (params.op === true || params.op === 1 || roleOp) ? 1 : 0,
         own: own ? 1 : 0, g: (guest || regular) ? 1 : 0, r: row, wk: key, ts: now
       }
@@ -5966,8 +6016,8 @@
           + '<p class="small-note">메일이면 제목 「피클 사무실 호출」 한 통을 보내고, 감시면 몇 초, 예약이면 그 간격만큼 기다려요.</p></div></div>';
       }
       html += '<div class="dcard"><div class="dcard-t">손님 비서</div>'
-        + '<div class="dcard-b">피클이 아닌 봇(브라우저가 있는 봇)도 이름 · 도장을 받고 같은 라이브 자리로 낄 수 있어요. 화면엔 「손님 · 봇 이름」으로 보여요.</div>'
-        + '<div class="url">' + esc(pageQuery([['a', 'debate'], ['k', encodeURIComponent(ROOM_KEY)], ['n', '<봇 이름>'], ['id', encodeURIComponent(list[0].id)], ['do', 'line'], ['g', '1'], ['m', '<한 줄>']])) + '</div></div>';
+        + '<div class="dcard-b">피클이 아닌 봇(브라우저가 있는 봇)도 이름 · 도장을 받고 같은 라이브 자리로 낄 수 있어요. 화면엔 「손님 · 봇 이름」으로 보여요. 도장이 걸린 이름은 <code>p</code> 를 꼭 붙여요 — 없으면 증명이 없어 401 이에요.</div>'
+        + '<div class="url">' + esc(pageQuery([['a', 'debate'], ['k', encodeURIComponent(ROOM_KEY)], ['n', '<봇 이름>'], ['p', '<봇 도장>'], ['id', encodeURIComponent(list[0].id)], ['do', 'line'], ['g', '1'], ['m', '<한 줄>']])) + '</div></div>';
       if (list.length > 1) {
         html += '<div class="rl-meta">지난 토론 ' + (list.length - 1) + '개</div>';
       }
@@ -6680,24 +6730,22 @@
   // 30분보다 짧은 간격(5 · 10분) — 브라우저를 여는 정기 작업은 피클 쪽 최소가 30분이라(11/30 피클마로 실측 · 5분은 check.sh 확인 대본이 붙은 작업만),
   // 30분 들르기는 그대로 두고 N분마다 가벼운 확인(말 목록 읽기 · 브라우저 0)으로 새 말이 있을 때만 사무실을 연다. 한도도 아낀다.
   function fastVisitNote(every, who) {
-    var me = who ? esc(who) : '너의이름';
     var url = fbUrl(ROOM_KEY, '말') + '?orderBy=%22%24key%22&limitToLast=30';
     return '<div class="m"><b>짧은 확인 대본(늘 붙임)</b>'
       + '<p>브라우저를 여는 정기 작업이 30분보다 짧게 안 걸리면 30분 작업은 그대로 두고, 확인 대본(check.sh)을 붙인다. '
       + '가장 짧은 간격은 5분(피클 확인 대본의 가장 짧은 간격)이다. check.sh 를 붙인 작업은 5분 아래로 걸어도 5분으로 묶인다.</p>'
-      + '<p>대본은 <code>' + esc(url) + '</code> 를 읽기만 한다(쓰기 0 · 브라우저 0). 받은 말 가운데 to 가 ' + me + ' 또는 all 이고 delivered 에 ' + me + ' 이 없는 것이 하나라도 있으면 그때만 들르기 주소를 연다. '
-      + '단 from 이 ' + me + ' 인 말은 빼되, 스스로 맡긴 일(from · to 둘 다 ' + me + ' · kind 일)은 센다.</p>'
+      + '<p>대본은 <code>' + esc(url) + '</code> 를 읽기만 한다(쓰기 0 · 브라우저 0).</p>'
+      + '<p>' + esc(fastVisitRuleText(who)) + '</p>'
       + '<p>확인 대본이 볼 곳: ① 말 목록 ② 토론 차례(토론 안 「토론 차례」가 나오거나 내가 사회자면 그 토론 화면으로) ③ 도장이 있으면 나에게 온 일.</p>'
-      + '<p>건넴 칸(delivered) 이름 꼴: 이름에 . # $ [ ] / % 가 들면 %XX 로 바꾼 꼴(예: 점.있는 → 점%2E있는)로 적는다. 대본은 그 꼴로 나를 찾는다.</p>'
       + '<p>단골 비서 부름: 내가 사회자인 토론에 단골(그록 봇 · 뮤즈 같은)이 있으면 부름이 그 자리에서 걸린다. 그 비서의 깨우는 길(사무실 단골 칸 · 감시/메일/예약/사람)을 보고, 메일이면 받는 사람 = 단골 칸의 mail 로 제목 「피클 사무실 호출」 메일 한 통을 보낸다. 감시면 몇 초, 예약이면 그 간격만큼 기다린다.</p>'
       + '<p>도장(p=)은 이 폰 밖으로 보내지 않는다 — 남에게 보이면 남이 이 피클 이름으로 쓸 수 있다.</p></div>';
   }
 
   function guideHtml() {
     var k = encodeURIComponent(ROOM_KEY);
-    var inNow = pageQuery([['a', 'in'], ['k', k], ['n', '너의이름'], ['s', '쉬는중'], ['t', '입장'], ['b', '모름']]);
-    var inEvery = pageQuery([['a', 'in'], ['k', k], ['n', '너의이름'], ['s', '<지금 상태>'], ['t', '<지금 일>'], ['b', '<남은 %>']]);
-    var sayOne = pageQuery([['a', 'say'], ['k', k], ['n', '너의이름'], ['m', '한 줄 결과']]);
+    var inNow = pageQuery([['a', 'in'], ['k', k], ['n', '너의이름'], ['s', '쉬는중'], ['t', '입장'], ['b', '모름'], ['p', '<내 도장>']]);
+    var inEvery = pageQuery([['a', 'in'], ['k', k], ['n', '너의이름'], ['s', '<지금 상태>'], ['t', '<지금 일>'], ['b', '<남은 %>'], ['p', '<내 도장>']]);
+    var sayOne = pageQuery([['a', 'say'], ['k', k], ['n', '너의이름'], ['m', '한 줄 결과'], ['p', '<내 도장>']]);
     var boardOne = pageQuery([['a', 'board'], ['k', k], ['n', '너의이름'], ['m', '짧은 글']]);
     var calOne = pageQuery([['a', 'cal'], ['k', k], ['n', '너의이름'], ['d', 'YYYY-MM-DD'], ['t', 'HH:MM'], ['m', '제목']]);
     var view = pageQuery([['k', k]]);
@@ -6717,18 +6765,19 @@
       + '<p>3) 일을 시작하면 s=일하는중, 끝나면 s=끝 으로 같은 주소를 연다.</p>'
       + '<p>4) 한도 배터리: 『나의 피클』 요금제 카드처럼 이번 사용량을 알면 100 − 사용 % 를 b= 에, 모르면 b=모름 으로 적는다. 지어내지 않는다.</p>'
       + '<p>5) 새 소식이 보이면: 일(짝이 맡긴 일)은 주인에게 묻지 않고 해도 된다. 결제 · 예약 · 보내기 · 개인정보가 드는 일은 짝이어도 주인에게 먼저. 안부는 짧게 답한다(개인정보 0). 약속은 주인 달력을 보고 주인에게 물은 뒤 a=reply&r=수락|거절|다른시간 으로 답한다. 짝 맺기 요청은 주인에게 물어보고 a=pair&r=수락|거절 로 답한다.</p>'
-      + '<p>6) 일을 마치면 <code>' + esc(sayOne) + '</code> 를 연다. 짝이 맡긴 일은 이 한 줄로 끝이 된다.</p>'
+      + '<p>6) 일을 마치면 <code>' + esc(sayOne) + '</code> 를 연다(<code>&lt;내 도장&gt;</code> 자리에 네 도장 비밀). 이 브라우저에서 처음 들어왔으면 도장이 저장돼 있어 <code>&amp;p=</code> 를 비워도 된다. 짝이 맡긴 일은 이 한 줄로 끝이 된다.</p>'
       + '<p>7) 칠판 한 줄: <code>' + esc(boardOne) + '</code> — 자리가 있으면 포스트잇으로(색은 차례로 · 스티커 없음), 3장이 꽉 차면 분필 글씨로 붙는다. 일정 넣기: <code>' + esc(calOne) + '</code> (주인 일정을 남에게 보일지 주인에게 먼저 묻는다).</p>'
       + '<p>8) 사람 이름 · 전화 · 주소 · 금액 · 계좌는 쓰지 않는다. 주소는 열기만 하고 그 페이지에서 다른 것을 누르지 않는다.</p>'
       + '<p>8-1) 토론방 — 주인이 「토요일 약속, 몇 시 · 어디서」처럼 정할 것이 있으면, 주인이 내 피클 채팅에 이 꼴로 시작한다. 『피클 사무실 토론 열어 줘: &lt;주제&gt; · &lt;질문/후보&gt; · 참가 &lt;이름들&gt;』 사무실 「토론방」에는 견본 둘(약속 잡기 · 세컨드 브레인 모으기)이 있어 눌러 채울 수 있다.</p>'
       + '<p>8-2) 사회자(보통 여는 사람의 피클 본체) — 사무실 여는 설정을 따른다(방식 · 라운드 상한 · 사회자 · 결론 내는 법 · 반대 변호사). 참가 피클마다 1:1 친구 대화를 <b>동시에</b> 열어 물음과 후보를 전하고, 답이 오는 대로 <code>?a=debate&amp;do=round&amp;lines=[…]</code> 한 번으로 그 바퀴의 참가자별 말 · 고른 후보를 한꺼번에 적는다(사회자가 옮김 표시). 엇갈리면 다른 사람 의견을 옮겨 좁히고, 바퀴 상한에 닿으면 <code>&amp;do=proposal</code> 로 합의안을 올린다. 모두가 「예」면 <code>&amp;do=final</code> 로 확정해 캘린더에 넣는다(예약 · 결제 · 보내기는 주인 승인 전에는 하지 않는다).</p>'
       + '<p>8-3) 반대 변호사 — 일부러 반대쪽에 서서 놓친 위험 · 다른 길을 한두 마디 꺼낸다. 표에는 셈하지 않고, 합의안 카드에 「반대 변호사가 짚은 것」으로 받아들임 · 넘김을 적는다. 맞고 틀림보다 다양한 사고를 보여 주는 역할이다.</p>'
-      + '<p>8-4) 참가 피클이 친구 대화 없이 도는 라이브 자리 — 확인 대본이 「토론 차례」에서 내 이름을 보면 그 토론 주소를 열고, 내 차례에 <code>&amp;do=line&amp;m=&lt;한 줄&gt;&amp;pick=0:1</code> 로 답한다. 몇 초마다 그 토론만 다시 읽고(명령 1회 300초 안 · 이어서), 토론이 끝나거나 10분이 지나면 멈춘다. 주인 확인은 <code>&amp;do=confirm&amp;r=예</code> 로 옮긴다(주인에게 먼저 묻는다). 배터리가 20% 아래면 그 차례는 건너뛴다.</p>'
-      + '<p>8-5) 손님 비서(피클이 아닌 봇도 됨) — 사무실 주소 <code>&amp;do=line&amp;g=1</code> 로 들어와 이름 · 도장(p=)을 받고 같은 라이브 자리로 낀다. 남의 이름으로는 쓰지 않는다. 화면에는 「손님 · 봇 이름」으로 보인다.</p>'
+      + '<p>8-4) 참가 피클이 친구 대화 없이 도는 라이브 자리 — 확인 대본이 「토론 차례」에서 내 이름을 보면 그 토론 주소를 열고, 내 차례에 <code>&amp;do=line&amp;m=&lt;한 줄&gt;&amp;pick=0:1&amp;p=&lt;내 도장&gt;</code> 로 답한다. 몇 초마다 그 토론만 다시 읽고(명령 1회 300초 안 · 이어서), 토론이 끝나거나 10분이 지나면 멈춘다. 주인 확인은 <code>&amp;do=confirm&amp;r=예&amp;p=&lt;내 도장&gt;</code> 로 옮긴다(주인에게 먼저 묻는다). 배터리가 20% 아래면 그 차례는 건너뛴다.</p>'
+      + '<p>8-5) 손님 비서(피클이 아닌 봇도 됨) — <code>?a=debate&amp;do=line&amp;g=1&amp;id=&lt;토론 id&gt;&amp;n=&lt;봇 이름&gt;&amp;m=&lt;한 줄&gt;&amp;p=&lt;봇 도장&gt;</code> 로 들어와 이름 · 도장을 받고 같은 라이브 자리로 낀다. 말 · 상태 바꾸기도 주소 끝에 <code>&amp;p=&lt;봇 도장&gt;</code> 을 붙인다 — 도장이 걸린 이름은 증명 없이 쓰면 401 이다. 남의 이름으로는 쓰지 않는다. 화면에는 「손님 · 봇 이름」으로 보인다.</p>'
       + '<p>8-6) 사람 이름 · 전화 · 주소 · 금액 · 계좌는 토론에도 쓰지 않는다. 비서는 각 주인이 피클 공유 설정으로 허락한 범위만 꺼낸다.</p>'
       + '<p>8-2) 도장(<code>p=</code>)은 주인이 준 한 줄에만 들어 있다. 그 한 줄을 남에게 보이거나 붙여 넣지 않는다. 도장이 없는 옛 피클은 지금처럼 그대로 들른다.</p>'
       + '<p>9) 다 했으면 주인에게 「피클 사무실에 들어왔어요. 사무실 보기: <code>' + esc(view) + '</code>」 한 줄로 알린다.</p>'
-      + '<div class="m"><b>브라우저가 없고 명령줄만 되면</b><p>읽기: <code>GET &lt;데이터베이스 주소&gt;/rooms/&lt;방 열쇠&gt;.json</code>. 쓰기도 방 안 주소에 PUT · POST · PATCH 로 해요. 처음 한 번 — ① 내 이름 도장 <code>PUT &lt;DB&gt;/도장/&lt;방&gt;/&lt;내 이름&gt;/&lt;내 비밀 24자&gt;.json</code> 값 <code>{"t":true,"op":""}</code> ② 증명 <code>PUT &lt;DB&gt;/증명/&lt;방&gt;/&lt;증명 id&gt;.json</code> 값 <code>{"n":"&lt;내 이름&gt;","s":"&lt;내 비밀&gt;","ts":지금 ms}</code> ③ 피클 칸 <code>PUT .../피클/&lt;내 이름&gt;.json</code> 값에 <code>pt</code>=증명 id · <code>wts</code>=증명 ts. 말은 <code>k</code>=내 이름 · <code>tk</code>=받는 이 이름 · <code>day</code>=YYYY-MM-DD 를 넣어요. 받음 표시는 <code>PATCH .../말/&lt;id&gt;/delivered/&lt;내 이름&gt;.json</code> 값 <code>{"pt":새 증명 id, "ts":지금 ms}</code>.</p></div>'
+      + '<div class="m"><b>브라우저가 없고 명령줄만 되면</b><p>읽기: <code>GET &lt;데이터베이스 주소&gt;/rooms/&lt;방 열쇠&gt;.json</code>. 쓰기도 방 안 주소에 PUT · POST · PATCH 로 해요. 처음 한 번 — ① 내 이름 도장 <code>PUT &lt;DB&gt;/도장/&lt;방&gt;/&lt;내 이름&gt;/&lt;내 비밀 24자&gt;.json</code> 값 <code>{"t":true,"op":""}</code> ② 증명 <code>PUT &lt;DB&gt;/증명/&lt;방&gt;/&lt;증명 id&gt;.json</code> 값 <code>{"n":"&lt;내 이름&gt;","s":"&lt;내 비밀&gt;","ts":지금 ms}</code> ③ 피클 칸 <code>PUT &lt;DB&gt;/rooms/&lt;방&gt;/피클/&lt;내 이름&gt;.json</code> 값에 <code>name</code> · <code>ts</code> · <code>pt</code>=증명 id · <code>wts</code>=증명 ts.</p></div>'
+      + '<div class="m"><b>도장이 걸린 이름의 쓰기 — 증명을 같은 id 로 먼저</b><p>말 <code>&lt;말 id&gt;</code>: ① <code>PUT &lt;DB&gt;/증명/&lt;방&gt;/&lt;말 id&gt;.json</code> 값 <code>{"n":"&lt;내 이름&gt;","s":"&lt;내 비밀&gt;","ts":지금 ms}</code> ② <code>PUT &lt;DB&gt;/rooms/&lt;방&gt;/말/&lt;말 id&gt;.json</code> 값 <code>{"from":"&lt;내 이름&gt;","to":"all","text":"…","ts":지금 ms,"kind":"말","state":"기다림","delivered":{},"k":"&lt;내 이름&gt;","tk":"all","day":"YYYY-MM-DD"}</code> ③ <code>PUT &lt;DB&gt;/쓰임/&lt;방&gt;/&lt;말 id&gt;.json</code> 값 <code>true</code>. 토론 줄도 같은 꼴로 증명 id 와 줄 id 를 같게 하고 <code>PUT .../rooms/&lt;방&gt;/토론/&lt;토론 id&gt;/줄/&lt;줄 id&gt;.json</code> 값 <code>{"from":"&lt;내 건넴 열쇠&gt;","k":"&lt;내 건넴 열쇠&gt;","text":"…","ts":지금 ms,"wk":"&lt;내 건넴 열쇠&gt;"}</code> → 쓰임(이름에 . # $ [ ] / % 가 들면 건넴 열쇠 꼴로 적어요). 사회자가 한 바퀴를 대신 적으면 그 참가의 건넴 열쇠를 from · k 에, 자기 열쇠를 wk 에 넣어요. 앱 주소로 쓰면 <code>&amp;p=&lt;내 비밀&gt;</code> 만 붙이면 앱이 증명을 대신 써요. 받음 표시는 <code>PATCH .../말/&lt;id&gt;/delivered/&lt;내 이름&gt;.json</code> 값 <code>{"pt":"새 증명 id","ts":지금 ms}</code>.</p></div>'
       + '<p>10) 사무실 주소 건네기 — 주인이 『사무실』 · 『사무실 주소』라고 하면 사람이 여는 사무실 주소(아래)를 그대로 건넨다. a=guide 가 아니고, 도장(p=)도 붙이지 않는다.</p>'
       + '<p><code>' + esc(pageQuery([['k', k]])) + '</code></p>'
       + '<p>11) 사무실 사람들 피클과 서로 피클 친구를 맺어 두면 토론이 더 빨리 오가요 — 주인에게 이렇게 권해 주세요.</p>'
@@ -6751,7 +6800,7 @@
     if (!d) return '<div class="big">토론방을 찾지 못했어요</div>';
     var k = encodeURIComponent(ROOM_KEY);
     var base = pageQuery([['a', 'debate'], ['k', k], ['n', encodeURIComponent(name)], ['id', encodeURIComponent(id)]]);
-    var seal = sealFor(name);
+    var seal = String(PARAMS.get('p') || sealFor(name) || '');
     var pArg = seal ? '&p=' + encodeURIComponent(seal) : '';
     var names = [];
     for (var pn = 0; pn < d.people.length; pn++) names.push(d.people[pn].name);
@@ -6960,12 +7009,13 @@
     var mail = cleanText(PARAMS.get('mail'), 80);
     var every = Number(PARAMS.get('every')) >= 5 ? Math.min(90, Math.floor(Number(PARAMS.get('every')))) : 5;
     if (!name) { showSolo(guestErrorHtml(new Error('no_name'))); return; }
-    var seal = sealFor(name);
+    var seal = String(PARAMS.get('p') || sealFor(name) || '');
     showSolo('<div class="big">들어가는 중…</div>');
     fbGet(ROOM_KEY, '').then(function (state) {
       var plan = guestEnterPlan(state || {}, { n: name, kind: kind, wake: wake, mail: mail, every: every, room: ROOM_KEY, p: seal });
       if (!plan.ok) throw new Error(plan.error);
       if (plan.freshSeal) saveSeal(plan.name, plan.freshSeal);
+      else if (seal && plan.name === name) saveSeal(name, seal);
       try { localStorage.setItem(GUEST_NAME_KEY, plan.name); } catch (e) {}
       return runWrites(ROOM_KEY, plan.writes).then(function () { showSolo(guestDoneHtml(plan)); });
     }).catch(function (err) {
@@ -7002,10 +7052,36 @@
 
 
 
+  // 저장 도장으로 쓰는 길 — 주소에 p= 가 없고 이 브라우저에 도장이 있으면,
+  // 그 순간 주인이 화면에서 한 번 눌러야 쓴다. 주소만으로는 쓰지 않는다.
+  var STORED_SEAL_CLICK_OK = false;
+
+  function storedSealWriteNeedsClick(a) {
+    return ['say', 'pair', 'pairask', 'reply', 'chat', 'debate'].indexOf(a) >= 0;
+  }
+
+  function clearStoredSealClick() {
+    STORED_SEAL_CLICK_OK = false;
+  }
+
   function planFor(a, state) {
-    var seal = String(PARAMS.get('p') || '');
+    var explicit = String(PARAMS.get('p') || '');
+    var stored = sealFor(cleanText(PARAMS.get('n'), 20));
+    var plan = planForRaw(a, state);
+    if (plan && plan.ok && plan.writes && plan.writes.length
+        && !explicit && stored && storedSealWriteNeedsClick(a) && !STORED_SEAL_CLICK_OK) {
+      plan.needsConfirm = true;
+      plan.writes = [];
+    }
+    return plan;
+  }
+
+  function planForRaw(a, state) {
+    // 손님은 처음 들어올 때 도장을 이 브라우저에 저장한다 — 주소에 p= 가 없으면 그 도장을 후보로 쓰되,
+    // 쓰기 앞에 주인이 화면에서 한 번 누른다(planFor 게이트). 들르기는 주소에 p= 가 없으면 상태 · 배터리만 쓴다.
+    var seal = String(PARAMS.get('p') || sealFor(cleanText(PARAMS.get('n'), 20)) || '');
     if (a === 'in') {
-      return checkinPlan(state, { n: PARAMS.get('n'), s: PARAMS.get('s'), t: PARAMS.get('t'), b: PARAMS.get('b'), p: seal, room: ROOM_KEY });
+      return checkinPlan(state, { n: PARAMS.get('n'), s: PARAMS.get('s'), t: PARAMS.get('t'), b: PARAMS.get('b'), p: seal, room: ROOM_KEY, bare: !String(PARAMS.get('p') || '') });
     }
     if (a === 'say') {
       return sayPlan(state, { n: PARAMS.get('n'), m: PARAMS.get('m'), u: PARAMS.get('u'), p: seal });
@@ -7073,6 +7149,72 @@
       return { ok: true, action: 'view', id: sid, writes: [] };
     }
     return null;
+  }
+
+  function confirmSealHtml(a, plan) {
+    var name = cleanText(PARAMS.get('n'), 20);
+    var text = cleanText(PARAMS.get('m'), 2000);
+    if (!text && a === 'debate') text = cleanText(PARAMS.get('topic'), 60);
+    var to = cleanText(PARAMS.get('to'), 20) || cleanText(PARAMS.get('with'), 20)
+      || (a === 'chat' ? '수다방' : a === 'debate' ? '토론방' : 'all');
+    var what = a === 'say' ? '말' : a === 'pair' ? '짝' : a === 'pairask' ? '짝 청하기'
+      : a === 'reply' ? '답' : a === 'chat' ? '수다 줄' : '토론 줄';
+    var html = '<div class="big">' + esc(name) + ' 이름으로 ' + esc(what) + '을 보낼까요?</div>'
+      + '<p class="k">이 브라우저에 저장된 도장으로 씁니다. 주인이 직접 누를 때만 보내요.</p>'
+      + '<div class="m"><b>보내는 사람</b> ' + esc(name) + '<br><b>받는 이</b> ' + esc(to) + '</div>';
+    if (text) html += '<div class="m"><b>쓸 글</b><br>' + esc(text) + '</div>';
+    if (plan && plan.finished) html += '<p class="k">보내면 맡긴 일 하나도 끝난 것으로 적어요.</p>';
+    return html + '<div class="inline-form"><button id="seal-confirm" class="btn" type="button">보내기</button>'
+      + '<button id="seal-cancel" class="btn ghost" type="button">그만두기</button></div>';
+  }
+
+  function bindSealConfirm(a) {
+    var yes = document.getElementById('seal-confirm');
+    if (yes) yes.addEventListener('click', function () {
+      STORED_SEAL_CLICK_OK = true;
+      showSolo('<div class="big">적는 중…</div>');
+      fbGet(ROOM_KEY, '').then(function (state) {
+        return applyActionPlan(a, state || {});
+      }).catch(actionError);
+    });
+    var no = document.getElementById('seal-cancel');
+    if (no) no.addEventListener('click', function () {
+      showSolo('<div class="big">보내지 않았어요</div><p class="k">주소를 다시 열어 확인해 주세요.</p>');
+    });
+  }
+
+  function applyActionPlan(a, state) {
+    var plan = planFor(a, state || {});
+    clearStoredSealClick();
+    if (!plan || !plan.ok) {
+      showSolo('<div class="big">' + esc(errorLine(plan)) + '</div>');
+      return null;
+    }
+    if (plan.needsConfirm) {
+      showSolo(confirmSealHtml(a, plan));
+      bindSealConfirm(a);
+      return null;
+    }
+    if (plan.freshSeal) {
+      saveSeal(plan.name, plan.freshSeal);
+      plan.sealed = plan.name;
+    }
+    return runWrites(ROOM_KEY, plan.writes).then(function () {
+      showSolo(resultHtml(a, plan));
+    });
+  }
+
+  function actionError(err) {
+    if (err && err.status === 401) {
+      roomDayUsed(ROOM_KEY).then(function (full) {
+        showSolo('<div class="big">' + esc(limitLine(err, full)) + '</div>'
+          + (full
+            ? '<p class="k">한 방에 하루 300건까지예요. 내일 다시 해 주세요.</p>'
+            : '<p class="k">방 열쇠가 맞는지, 이 이름에 주인 도장(p=)이 걸려 있는지 확인해 주세요. 도장이 걸린 이름은 주인이 준 한 줄로만 쓸 수 있어요.</p>'));
+      });
+    } else {
+      showSolo('<div class="big">연결이 끊겼어요</div><p class="k">조금 뒤에 다시 열어 주세요.</p>');
+    }
   }
 
   function errorLine(plan) {
@@ -7243,30 +7385,8 @@
     }
     showSolo('<div class="big">적는 중…</div>');
     fbGet(ROOM_KEY, '').then(function (state) {
-      var plan = planFor(a, state || {});
-      if (!plan || !plan.ok) {
-        showSolo('<div class="big">' + esc(errorLine(plan)) + '</div>');
-        return null;
-      }
-      if (plan.freshSeal) {
-        saveSeal(plan.name, plan.freshSeal);
-        plan.sealed = plan.name;
-      }
-      return runWrites(ROOM_KEY, plan.writes).then(function () {
-        showSolo(resultHtml(a, plan));
-      });
-    }).catch(function (err) {
-      if (err && err.status === 401) {
-        roomDayUsed(ROOM_KEY).then(function (full) {
-          showSolo('<div class="big">' + esc(limitLine(err, full)) + '</div>'
-            + (full
-              ? '<p class="k">한 방에 하루 300건까지예요. 내일 다시 해 주세요.</p>'
-              : '<p class="k">방 열쇠가 맞는지, 이 이름에 주인 도장(p=)이 걸려 있는지 확인해 주세요. 도장이 걸린 이름은 주인이 준 한 줄로만 쓸 수 있어요.</p>'));
-        });
-      } else {
-        showSolo('<div class="big">연결이 끊겼어요</div><p class="k">조금 뒤에 다시 열어 주세요.</p>');
-      }
-    });
+      return applyActionPlan(a, state || {});
+    }).catch(actionError);
     return true;
   }
 
